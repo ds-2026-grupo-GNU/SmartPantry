@@ -92,16 +92,21 @@ No se requieren claves ni tokens para las APIs externas utilizadas.
    abp install-libs
    ```
 
-3. Aplicá las migraciones (incluye la migración `IncrementoFinalCatalogoPreferenciasMetricas`):
+3. Aplicá las migraciones (incluye la migración `IncrementoFinalCatalogoPreferenciasMetricas`). Ejecutá el comando desde la carpeta del proyecto, porque la aplicación lee `appsettings.json` del directorio de trabajo:
 
    ```bash
-   dotnet run --project ./src/SmartPantry.DbMigrator
+   cd src/SmartPantry.DbMigrator
+   dotnet run
+   cd ../..
    ```
 
-4. Iniciá el backend:
+   Si ya tenías la base creada y acabás de actualizar la rama, volvé a ejecutar este paso: agrega las columnas y tablas nuevas (por ejemplo, `Nota`, preferencias y métricas).
+
+4. Iniciá el backend desde su carpeta:
 
    ```bash
-   dotnet run --project ./src/SmartPantry.HttpApi.Host
+   cd src/SmartPantry.HttpApi.Host
+   dotnet run
    ```
 
    La API y Swagger quedan disponibles en `https://localhost:44349`.
