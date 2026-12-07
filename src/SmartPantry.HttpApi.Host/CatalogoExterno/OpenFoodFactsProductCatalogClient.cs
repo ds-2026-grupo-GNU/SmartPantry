@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -12,7 +13,9 @@ namespace SmartPantry.HttpApi.Host.CatalogoExterno;
 
 public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
 {
-    private const string Campos = "code,product_name,product_name_es,brands,image_front_url";
+    private const string Campos =
+        "code,product_name,product_name_es,brands,image_front_url,categories," +
+        "ingredients_text,ingredients_text_es,allergens,allergens_tags,nutriscore_grade,nova_group";
 
     private readonly HttpClient _httpClient;
     private readonly ILogger<OpenFoodFactsProductCatalogClient> _logger;
@@ -63,12 +66,28 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
                 return null;
             }
 
-            // Mapeamos a nuestro DTO interno; los campos no informados quedan en null
+            var product = offResponse.Product;
+
+            var nombre = NormalizarTexto(product.ProductNameEs) ?? NormalizarTexto(product.ProductName);
+            if (nombre == null)
+            {
+                // Sin nombre no hay producto útil para el usuario.
+                return null;
+            }
+
             return new ExternalProductDto
             {
-                Nombre = NormalizarTexto(offResponse.Product.ProductNameEs) ?? NormalizarTexto(offResponse.Product.ProductName),
-                Marca = NormalizarTexto(offResponse.Product.Brands),
-                ImagenUrl = NormalizarTexto(offResponse.Product.ImageFrontUrl)
+                CodigoBarras = NormalizarTexto(product.Code) ?? barcode,
+                Nombre = nombre,
+                Marca = NormalizarTexto(product.Brands),
+                ImagenUrl = NormalizarTexto(product.ImageFrontUrl),
+                Categorias = NormalizarTexto(product.Categories),
+                Ingredientes = NormalizarTexto(product.IngredientsTextEs)
+                    ?? NormalizarTexto(product.IngredientsText),
+                Alergenos = NormalizarTexto(product.Allergens)
+                    ?? NormalizarLista(product.AllergensTags),
+                NutriScore = NormalizarTexto(product.NutriScore)?.ToLowerInvariant(),
+                Nova = NormalizarNova(product.NovaGroup)
             };
         }
         catch (JsonException ex)
@@ -91,6 +110,42 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
         return string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
     }
 
+    // Las etiquetas del proveedor llegan como "en:milk" o "es:leche"; se quitan los
+    // prefijos de idioma para mostrarlas al usuario y se unen en un texto legible.
+    private static string? NormalizarLista(string[]? valores)
+    {
+        if (valores == null || valores.Length == 0)
+        {
+            return null;
+        }
+
+        var limpios = valores
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Select(LimpiarEtiqueta)
+            .Where(x => x.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        return limpios.Count == 0 ? null : string.Join(", ", limpios);
+    }
+
+    private static string LimpiarEtiqueta(string etiqueta)
+    {
+        var limpia = etiqueta.Trim();
+        var separador = limpia.IndexOf(':');
+        if (separador >= 0 && separador < limpia.Length - 1)
+        {
+            limpia = limpia[(separador + 1)..];
+        }
+
+        return limpia.Replace('-', ' ').Trim();
+    }
+
+    private static int? NormalizarNova(int? nova)
+    {
+        return nova is >= 1 and <= 4 ? nova : null;
+    }
+
     // Clases internas para deserializar *solamente* los campos que nos interesan del JSON gigante del proveedor.
     // Esto evita acoplar nuestro sistema al contrato completo de Open Food Facts.
     private class OffProductResponse
@@ -101,6 +156,9 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
 
     private class OffProductData
     {
+        [JsonPropertyName("code")]
+        public string? Code { get; set; }
+
         [JsonPropertyName("product_name")]
         public string? ProductName { get; set; }
 
@@ -112,5 +170,26 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
 
         [JsonPropertyName("image_front_url")]
         public string? ImageFrontUrl { get; set; }
+
+        [JsonPropertyName("categories")]
+        public string? Categories { get; set; }
+
+        [JsonPropertyName("ingredients_text")]
+        public string? IngredientsText { get; set; }
+
+        [JsonPropertyName("ingredients_text_es")]
+        public string? IngredientsTextEs { get; set; }
+
+        [JsonPropertyName("allergens")]
+        public string? Allergens { get; set; }
+
+        [JsonPropertyName("allergens_tags")]
+        public string[]? AllergensTags { get; set; }
+
+        [JsonPropertyName("nutriscore_grade")]
+        public string? NutriScore { get; set; }
+
+        [JsonPropertyName("nova_group")]
+        public int? NovaGroup { get; set; }
     }
 }

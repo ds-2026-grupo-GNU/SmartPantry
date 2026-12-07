@@ -1,63 +1,170 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
 using System.Threading.Tasks;
-using Volo.Abp.Application.Services;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Logging;
+using SmartPantry.IntegracionExterna;
+using SmartPantry.Productos;
+using Volo.Abp;
 
 namespace SmartPantry.CatalogoExterno;
 
 [Authorize]
-public class CatalogoExternoAppService : ApplicationService, ICatalogoExternoAppService
+public class CatalogoExternoAppService : SmartPantryAppService, ICatalogoExternoAppService
 {
     private readonly IExternalProductCatalogClient _externalCatalogClient;
+    private readonly IExternalProductSearchClient _externalSearchClient;
+    private readonly IRegistradorLlamadasExternas _registrador;
 
-    // Recibimos la dependencia mediante inyección.
-    // ¡El AppService no sabe nada de HTTP ni de Open Food Facts!
-    public CatalogoExternoAppService(IExternalProductCatalogClient externalCatalogClient)
+    // El AppService no sabe nada de HTTP ni de Open Food Facts: sólo usa las
+    // interfaces puente y traduce los resultados al contrato propio.
+    public CatalogoExternoAppService(
+        IExternalProductCatalogClient externalCatalogClient,
+        IExternalProductSearchClient externalSearchClient,
+        IRegistradorLlamadasExternas registrador)
     {
         _externalCatalogClient = externalCatalogClient;
+        _externalSearchClient = externalSearchClient;
+        _registrador = registrador;
     }
 
     public async Task<ProductoExternoDto> GetPorCodigoAsync(ConsultarProductoExternoDto input)
     {
-        ExternalProductDto? productoExterno;
+        var codigo = input.CodigoBarras.Trim();
+        var cronometro = Stopwatch.StartNew();
 
         try
         {
-            // 1. Consultar a través de la interfaz puente
-            productoExterno = await _externalCatalogClient.GetByBarcodeAsync(input.CodigoBarras);
+            var productoExterno = await _externalCatalogClient.GetByBarcodeAsync(codigo);
+
+            if (productoExterno == null)
+            {
+                await RegistrarAsync(TipoLlamadaExterna.CodigoBarras, ResultadoLlamadaExterna.NoEncontrado, cronometro, codigo);
+                return new ProductoExternoDto { Estado = EstadoConsultaProductoExterno.NoEncontrado };
+            }
+
+            productoExterno.CodigoBarras ??= codigo;
+            await RegistrarAsync(TipoLlamadaExterna.CodigoBarras, ResultadoLlamadaExterna.Encontrado, cronometro, codigo);
+
+            return Mapear(productoExterno, EstadoConsultaProductoExterno.Encontrado);
         }
         catch (ProveedorLimiteConsultasException)
         {
-            // El proveedor respondió 429: se informa como estado, nunca como excepción
-            return new ProductoExternoDto
+            // El proveedor respondió 429: se informa como estado, nunca como excepción.
+            await RegistrarAsync(TipoLlamadaExterna.CodigoBarras, ResultadoLlamadaExterna.LimiteDeConsultas, cronometro, codigo);
+            return new ProductoExternoDto { Estado = EstadoConsultaProductoExterno.LimiteDeConsultas };
+        }
+        catch (ProveedorNoDisponibleException)
+        {
+            // Error HTTP, timeout o respuesta ilegible.
+            await RegistrarAsync(TipoLlamadaExterna.CodigoBarras, ResultadoLlamadaExterna.ProveedorNoDisponible, cronometro, codigo);
+            return new ProductoExternoDto { Estado = EstadoConsultaProductoExterno.ProveedorNoDisponible };
+        }
+        catch (Exception ex)
+        {
+            // Cualquier error inesperado (por ejemplo, de la propia app) se reporta
+            // como proveedor no disponible, pero sí se registra en las métricas.
+            await RegistrarAsync(TipoLlamadaExterna.CodigoBarras, ResultadoLlamadaExterna.Error, cronometro, codigo);
+            Logger.LogError(ex, "Error inesperado consultando el código de barras {Codigo}", codigo);
+            return new ProductoExternoDto { Estado = EstadoConsultaProductoExterno.ProveedorNoDisponible };
+        }
+    }
+
+    public async Task<ResultadoBusquedaExternaDto> BuscarPorTextoAsync(BuscarProductoExternoDto input)
+    {
+        var consulta = (input.Consulta ?? string.Empty).Trim();
+
+        if (consulta.Length < ProductoConsts.MinConsultaTextoLength)
+        {
+            throw new BusinessException(SmartPantryDomainErrorCodes.ConsultaTextoInvalida)
+                .WithData("Minimo", ProductoConsts.MinConsultaTextoLength);
+        }
+
+        var maxResultados = input.MaxResultados <= 0
+            ? ProductoConsts.ResultadosBusquedaPorDefecto
+            : Math.Min(input.MaxResultados, ProductoConsts.MaxResultadosBusqueda);
+
+        var cronometro = Stopwatch.StartNew();
+
+        try
+        {
+            var productos = await _externalSearchClient.SearchAsync(consulta, maxResultados);
+
+            var estado = productos.Count == 0
+                ? EstadoConsultaProductoExterno.NoEncontrado
+                : EstadoConsultaProductoExterno.Encontrado;
+
+            await RegistrarAsync(
+                TipoLlamadaExterna.TextoLibre,
+                estado == EstadoConsultaProductoExterno.Encontrado
+                    ? ResultadoLlamadaExterna.Encontrado
+                    : ResultadoLlamadaExterna.NoEncontrado,
+                cronometro,
+                consulta);
+
+            return new ResultadoBusquedaExternaDto
             {
-                Estado = EstadoConsultaProductoExterno.LimiteDeConsultas
+                Estado = estado,
+                Consulta = consulta,
+                Productos = productos.Select(x => Mapear(x, EstadoConsultaProductoExterno.Encontrado)).ToList()
+            };
+        }
+        catch (ProveedorLimiteConsultasException)
+        {
+            await RegistrarAsync(TipoLlamadaExterna.TextoLibre, ResultadoLlamadaExterna.LimiteDeConsultas, cronometro, consulta);
+            return new ResultadoBusquedaExternaDto
+            {
+                Estado = EstadoConsultaProductoExterno.LimiteDeConsultas,
+                Consulta = consulta
             };
         }
         catch (ProveedorNoDisponibleException)
         {
-            // Error HTTP, timeout o respuesta ilegible
-            return new ProductoExternoDto
+            await RegistrarAsync(TipoLlamadaExterna.TextoLibre, ResultadoLlamadaExterna.ProveedorNoDisponible, cronometro, consulta);
+            return new ResultadoBusquedaExternaDto
             {
-                Estado = EstadoConsultaProductoExterno.ProveedorNoDisponible
+                Estado = EstadoConsultaProductoExterno.ProveedorNoDisponible,
+                Consulta = consulta
             };
         }
-
-        // 2. Traducir el resultado: Si es null, no se encontró (RF-05 / Fallas)
-        if (productoExterno == null)
+        catch (Exception ex)
         {
-            return new ProductoExternoDto
+            await RegistrarAsync(TipoLlamadaExterna.TextoLibre, ResultadoLlamadaExterna.Error, cronometro, consulta);
+            Logger.LogError(ex, "Error inesperado buscando productos por texto {Consulta}", consulta);
+            return new ResultadoBusquedaExternaDto
             {
-                Estado = EstadoConsultaProductoExterno.NoEncontrado
+                Estado = EstadoConsultaProductoExterno.ProveedorNoDisponible,
+                Consulta = consulta
             };
         }
+    }
 
-        // 3. Traducir el resultado: Se encontró, mapeamos los campos útiles (RF-09 Datos incompletos)
+    private Task RegistrarAsync(
+        TipoLlamadaExterna tipo,
+        ResultadoLlamadaExterna resultado,
+        Stopwatch cronometro,
+        string? operacion)
+    {
+        cronometro.Stop();
+        return _registrador.RegistrarAsync(tipo, resultado, (int)cronometro.ElapsedMilliseconds, operacion);
+    }
+
+    private static ProductoExternoDto Mapear(ExternalProductDto producto, EstadoConsultaProductoExterno estado)
+    {
         return new ProductoExternoDto
         {
-            Estado = EstadoConsultaProductoExterno.Encontrado,
-            Nombre = productoExterno.Nombre,
-            Marca = productoExterno.Marca,
-            ImagenUrl = productoExterno.ImagenUrl
+            Estado = estado,
+            CodigoBarras = producto.CodigoBarras,
+            Nombre = producto.Nombre,
+            Marca = producto.Marca,
+            ImagenUrl = producto.ImagenUrl,
+            Categorias = producto.Categorias,
+            Ingredientes = producto.Ingredientes,
+            Alergenos = producto.Alergenos,
+            NutriScore = producto.NutriScore,
+            Nova = producto.Nova
         };
     }
 }

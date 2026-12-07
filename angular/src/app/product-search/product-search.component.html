@@ -1,0 +1,136 @@
+<div class="card">
+  <div class="card-header">
+    <h2>{{ '::Search:Title' | abpLocalization }}</h2>
+  </div>
+
+  <div class="card-body">
+    <p class="text-muted">{{ '::Search:Subtitle' | abpLocalization }}</p>
+
+    <div class="btn-group mb-3" role="group">
+      <button
+        type="button"
+        class="btn"
+        [class.btn-primary]="modo === 'codigo'"
+        [class.btn-outline-primary]="modo !== 'codigo'"
+        (click)="cambiarModo('codigo')"
+      >
+        <i class="fa fa-barcode me-1"></i>
+        {{ '::Search:ByBarcode' | abpLocalization }}
+      </button>
+      <button
+        type="button"
+        class="btn"
+        [class.btn-primary]="modo === 'texto'"
+        [class.btn-outline-primary]="modo !== 'texto'"
+        (click)="cambiarModo('texto')"
+      >
+        <i class="fa fa-search me-1"></i>
+        {{ '::Search:ByText' | abpLocalization }}
+      </button>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="buscar()">
+      <div class="input-group mb-2">
+        <input
+          *ngIf="modo === 'codigo'; else texto"
+          id="codigoBarras"
+          type="text"
+          inputmode="numeric"
+          class="form-control"
+          formControlName="codigoBarras"
+          [placeholder]="'::Search:BarcodePlaceholder' | abpLocalization"
+          [class.is-invalid]="form.get('codigoBarras')?.invalid && form.get('codigoBarras')?.touched"
+        />
+
+        <ng-template #texto>
+          <input
+            id="consulta"
+            type="text"
+            class="form-control"
+            formControlName="consulta"
+            [placeholder]="'::Search:TextPlaceholder' | abpLocalization"
+            [class.is-invalid]="form.get('consulta')?.invalid && form.get('consulta')?.touched"
+          />
+        </ng-template>
+
+        <button class="btn btn-primary" type="submit" [disabled]="buscando">
+          <i class="fa fa-search me-1"></i>
+          {{ '::Search:Search' | abpLocalization }}
+        </button>
+      </div>
+    </form>
+
+    <div *ngIf="buscando" class="text-center p-3">
+      <p>{{ '::Pantry:Loading' | abpLocalization }}</p>
+    </div>
+
+    <div *ngIf="mensaje && !buscando" class="alert mt-3"
+         [class.alert-danger]="mensajeEsError"
+         [class.alert-info]="!mensajeEsError"
+         role="alert">
+      {{ mensaje | abpLocalization }}
+    </div>
+
+    <div *ngIf="productos.length > 0 && !buscando" class="table-responsive mt-3">
+      <table class="table align-middle">
+        <thead>
+          <tr>
+            <th>{{ '::Search:Barcode' | abpLocalization }}</th>
+            <th>{{ '::Pantry:Product' | abpLocalization }}</th>
+            <th>{{ '::Search:Brand' | abpLocalization }}</th>
+            <th>{{ '::Search:NutriScore' | abpLocalization }}</th>
+            <th>{{ '::Pantry:Actions' | abpLocalization }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let producto of productos">
+            <td class="text-nowrap">{{ producto.codigoBarras || '—' }}</td>
+            <td>
+              <div class="d-flex align-items-center">
+                <img
+                  *ngIf="producto.imagenUrl"
+                  [src]="producto.imagenUrl"
+                  [alt]="producto.nombre || ''"
+                  class="product-thumb me-2"
+                  loading="lazy"
+                />
+                <div>
+                  <div class="fw-semibold">{{ producto.nombre || ('::Search:NoName' | abpLocalization) }}</div>
+                  <div *ngIf="producto.categorias" class="small text-muted">{{ producto.categorias }}</div>
+                  <div *ngIf="producto.alergenos" class="small text-muted">
+                    <strong>{{ '::Search:Allergens' | abpLocalization }}:</strong> {{ producto.alergenos }}
+                  </div>
+                  <div *ngIf="producto.ingredientes" class="small text-muted">
+                    <strong>{{ '::Search:Ingredients' | abpLocalization }}:</strong> {{ producto.ingredientes }}
+                  </div>
+                </div>
+              </div>
+            </td>
+            <td>{{ producto.marca || ('::Pantry:NotSpecified' | abpLocalization) }}</td>
+            <td>
+              <span *ngIf="producto.nutriScore" class="badge bg-secondary text-uppercase">
+                {{ producto.nutriScore }}
+              </span>
+              <span *ngIf="!producto.nutriScore">—</span>
+            </td>
+            <td>
+              <button
+                class="btn btn-sm btn-primary"
+                type="button"
+                [disabled]="!puedeGuardar(producto) || guardados.has(producto.codigoBarras || '')"
+                (click)="guardar(producto)"
+              >
+                <i class="fa fa-save me-1"></i>
+                {{ '::Search:Save' | abpLocalization }}
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p class="small text-muted mt-3 mb-0">
+        {{ '::Search:Source' | abpLocalization }}. {{ '::Search:Disclaimer' | abpLocalization }}
+      </p>
+    </div>
+  </div>
+</div>

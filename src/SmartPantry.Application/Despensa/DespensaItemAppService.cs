@@ -1,8 +1,10 @@
-﻿using Microsoft.AspNetCore.Authorization;
-using SmartPantry.Productos;
-using System;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
+using SmartPantry.Preferencias;
+using SmartPantry.Productos;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
@@ -16,15 +18,18 @@ public class DespensaItemAppService : SmartPantryAppService, IDespensaItemAppSer
     private readonly IRepository<DespensaItem, Guid> _itemRepository;
     private readonly IRepository<Producto, Guid> _productoRepository;
     private readonly IRepository<AdvertenciaVencimiento, Guid> _advertenciaRepository;
+    private readonly IRepository<PreferenciaAlimentaria, Guid> _preferenciasRepository;
 
     public DespensaItemAppService(
         IRepository<DespensaItem, Guid> itemRepository,
         IRepository<Producto, Guid> productoRepository,
-        IRepository<AdvertenciaVencimiento, Guid> advertenciaRepository)
+        IRepository<AdvertenciaVencimiento, Guid> advertenciaRepository,
+        IRepository<PreferenciaAlimentaria, Guid> preferenciasRepository)
     {
         _itemRepository = itemRepository;
         _productoRepository = productoRepository;
         _advertenciaRepository = advertenciaRepository;
+        _preferenciasRepository = preferenciasRepository;
     }
 
     public async Task<PagedResultDto<DespensaItemDto>> GetListAsync(PagedResultRequestDto input)
@@ -33,6 +38,7 @@ public class DespensaItemAppService : SmartPantryAppService, IDespensaItemAppSer
 
         var items = await _itemRepository.GetQueryableAsync();
         var productos = await _productoRepository.GetQueryableAsync();
+        var advertencias = await _advertenciaRepository.GetQueryableAsync();
 
         // Left join: un ítem cuyo producto no existe aparece igual, con NombreProducto = null (RF-09)
         var query =
@@ -40,6 +46,8 @@ public class DespensaItemAppService : SmartPantryAppService, IDespensaItemAppSer
             where item.PropietarioId == usuarioId
             join producto in productos on item.ProductoId equals producto.Id into productosDelItem
             from producto in productosDelItem.DefaultIfEmpty()
+            join advertencia in advertencias on item.Id equals advertencia.DespensaItemId into advertenciasDelItem
+            from advertencia in advertenciasDelItem.DefaultIfEmpty()
             orderby item.FechaVencimiento == null, item.FechaVencimiento
             select new DespensaItemDto
             {
@@ -49,12 +57,25 @@ public class DespensaItemAppService : SmartPantryAppService, IDespensaItemAppSer
                 Cantidad = item.Cantidad,
                 Unidad = item.Unidad,
                 FechaVencimiento = item.FechaVencimiento,
-                Estado = item.Estado
+                Estado = item.Estado,
+                Nota = item.Nota,
+                AdvertenciaVencimiento =
+                    advertencia != null && advertencia.Activa ? advertencia.Mensaje : null
             };
 
         var total = await AsyncExecuter.CountAsync(query);
         var pagina = await AsyncExecuter.ToListAsync(
             query.Skip(input.SkipCount).Take(input.MaxResultCount));
+
+        var diasUmbral = await ObtenerDiasUmbralAsync(usuarioId);
+        var hoy = DateTime.UtcNow.Date;
+
+        foreach (var dto in pagina)
+        {
+            var (estado, dias) = CalculadoraVencimiento.Calcular(dto.FechaVencimiento, hoy, diasUmbral);
+            dto.EstadoVencimiento = estado;
+            dto.DiasParaVencer = dias;
+        }
 
         return new PagedResultDto<DespensaItemDto>(total, pagina);
     }
@@ -72,9 +93,9 @@ public class DespensaItemAppService : SmartPantryAppService, IDespensaItemAppSer
             input.Unidad,
             input.FechaVencimiento);
 
-        await _itemRepository.InsertAsync(item);
+        await _itemRepository.InsertAsync(item, autoSave: true);
 
-        return ToDto(item, producto.Nombre);
+        return await ToDtoAsync(item, producto.Nombre);
     }
 
     public async Task<DespensaItemDto> UpdateAsync(Guid id, UpdateDespensaItemDto input)
@@ -82,9 +103,9 @@ public class DespensaItemAppService : SmartPantryAppService, IDespensaItemAppSer
         var item = await GetItemPropioAsync(id);
 
         item.ActualizarDatos(input.Cantidad, input.Unidad, input.FechaVencimiento);
-        await _itemRepository.UpdateAsync(item);
+        await _itemRepository.UpdateAsync(item, autoSave: true);
 
-        return ToDto(item, await GetNombreProductoAsync(item.ProductoId));
+        return await ToDtoAsync(item, await GetNombreProductoAsync(item.ProductoId));
     }
 
     public async Task<DespensaItemDto> MarcarConsumidoAsync(Guid id)
@@ -93,9 +114,19 @@ public class DespensaItemAppService : SmartPantryAppService, IDespensaItemAppSer
 
         // Regla de negocio 6: no se elimina, cambia de estado
         item.MarcarConsumido();
-        await _itemRepository.UpdateAsync(item);
+        await _itemRepository.UpdateAsync(item, autoSave: true);
 
-        return ToDto(item, await GetNombreProductoAsync(item.ProductoId));
+        return await ToDtoAsync(item, await GetNombreProductoAsync(item.ProductoId));
+    }
+
+    public async Task<DespensaItemDto> ActualizarNotaAsync(Guid id, ActualizarNotaDespensaItemDto input)
+    {
+        var item = await GetItemPropioAsync(id);
+
+        item.ActualizarNota(input.Nota);
+        await _itemRepository.UpdateAsync(item, autoSave: true);
+
+        return await ToDtoAsync(item, await GetNombreProductoAsync(item.ProductoId));
     }
 
     public async Task DeleteAsync(Guid id)
@@ -127,9 +158,15 @@ public class DespensaItemAppService : SmartPantryAppService, IDespensaItemAppSer
         return producto?.Nombre;
     }
 
-    private static DespensaItemDto ToDto(DespensaItem item, string? nombreProducto)
+    private async Task<DespensaItemDto> ToDtoAsync(DespensaItem item, string? nombreProducto)
     {
-        return new DespensaItemDto
+        var preferencias = await _preferenciasRepository.FirstOrDefaultAsync(
+            x => x.UsuarioId == item.PropietarioId);
+
+        var advertencia = await _advertenciaRepository.FirstOrDefaultAsync(
+            x => x.DespensaItemId == item.Id);
+
+        var dto = new DespensaItemDto
         {
             Id = item.Id,
             ProductoId = item.ProductoId,
@@ -137,7 +174,22 @@ public class DespensaItemAppService : SmartPantryAppService, IDespensaItemAppSer
             Cantidad = item.Cantidad,
             Unidad = item.Unidad,
             FechaVencimiento = item.FechaVencimiento,
-            Estado = item.Estado
+            Estado = item.Estado,
+            Nota = item.Nota,
+            AdvertenciaVencimiento = advertencia is { Activa: true } ? advertencia.Mensaje : null
         };
+
+        var diasUmbral = preferencias?.DiasUmbralVencimiento ?? DespensaConsts.DiasUmbralAvisoVencimiento;
+        var (estado, dias) = CalculadoraVencimiento.Calcular(item.FechaVencimiento, DateTime.UtcNow.Date, diasUmbral);
+        dto.EstadoVencimiento = estado;
+        dto.DiasParaVencer = dias;
+
+        return dto;
+    }
+
+    private async Task<int> ObtenerDiasUmbralAsync(Guid usuarioId)
+    {
+        var preferencias = await _preferenciasRepository.FirstOrDefaultAsync(x => x.UsuarioId == usuarioId);
+        return preferencias?.DiasUmbralVencimiento ?? DespensaConsts.DiasUmbralAvisoVencimiento;
     }
 }

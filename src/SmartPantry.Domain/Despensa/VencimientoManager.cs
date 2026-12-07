@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using SmartPantry.Preferencias;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Domain.Services;
 
@@ -11,13 +12,16 @@ public class VencimientoManager : DomainService
 {
     private readonly IRepository<AdvertenciaVencimiento, Guid> _advertenciasRepository;
     private readonly IRepository<DespensaItem, Guid> _itemsRepository;
+    private readonly IRepository<PreferenciaAlimentaria, Guid> _preferenciasRepository;
 
     public VencimientoManager(
         IRepository<AdvertenciaVencimiento, Guid> advertenciasRepository,
-        IRepository<DespensaItem, Guid> itemsRepository)
+        IRepository<DespensaItem, Guid> itemsRepository,
+        IRepository<PreferenciaAlimentaria, Guid> preferenciasRepository)
     {
         _advertenciasRepository = advertenciasRepository;
         _itemsRepository = itemsRepository;
+        _preferenciasRepository = preferenciasRepository;
     }
 
     // Regla de selección: se procesan los ítems disponibles y también los que tienen una
@@ -42,7 +46,12 @@ public class VencimientoManager : DomainService
     {
         // Las fechas se comparan en UTC por día calendario
         var hoy = fechaReferenciaUtc.Date;
-        var umbral = hoy.AddDays(DespensaConsts.DiasUmbralAvisoVencimiento);
+
+        // RF-13: el umbral puede configurarse por usuario; si no hay preferencias,
+        // se usa el valor documentado por el equipo.
+        var preferencias = await _preferenciasRepository.FirstOrDefaultAsync(x => x.UsuarioId == item.PropietarioId);
+        var diasUmbral = preferencias?.DiasUmbralVencimiento ?? DespensaConsts.DiasUmbralAvisoVencimiento;
+        var umbral = hoy.AddDays(diasUmbral);
 
         var advertencia = await _advertenciasRepository.FirstOrDefaultAsync(x => x.DespensaItemId == item.Id);
 

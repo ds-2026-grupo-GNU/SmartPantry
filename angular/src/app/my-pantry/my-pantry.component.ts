@@ -8,6 +8,7 @@ import { ThemeSharedModule, ConfirmationService, Confirmation } from '@abp/ng.th
 import { DespensaItemService } from '../proxy/despensa/despensa-item.service';
 import { DespensaItemDto } from '../proxy/despensa/models';
 import { EstadoItemDespensa } from '../proxy/despensa/estado-item-despensa.enum';
+import { EstadoVencimientoItem } from '../proxy/despensa/estado-vencimiento-item.enum';
 
 import { ProductoService } from '../proxy/productos/producto.service';
 import { ProductoDto } from '../proxy/productos/models';
@@ -40,6 +41,12 @@ export class MyPantryComponent implements OnInit {
   productos: ProductoDto[] = [];
   selectedItem: DespensaItemDto | null = null;
   estados = EstadoItemDespensa;
+  estadosVencimiento = EstadoVencimientoItem;
+
+  // RF-14: nota privada por ítem.
+  isNoteModalOpen = false;
+  noteForm!: FormGroup;
+  noteItem: DespensaItemDto | null = null;
 
   ngOnInit() {
     this.buildForm();
@@ -118,6 +125,10 @@ export class MyPantryComponent implements OnInit {
       cantidad: [null, [Validators.min(0)]],
       unidad: [null, Validators.maxLength(50)],
       fechaVencimiento: [null, Validators.required],
+    });
+
+    this.noteForm = this.fb.group({
+      nota: [null, Validators.maxLength(1000)],
     });
   }
 
@@ -214,5 +225,57 @@ export class MyPantryComponent implements OnInit {
     });
 
     this.isModalOpen = true;
+  }
+
+  editNote(item: DespensaItemDto): void {
+    this.noteItem = item;
+    this.noteForm.reset({ nota: item.nota ?? null });
+    this.isNoteModalOpen = true;
+  }
+
+  saveNote(): void {
+    if (!this.noteItem?.id || this.noteForm.invalid) {
+      return;
+    }
+
+    this.despensaItemService
+      .actualizarNota(this.noteItem.id, { nota: this.noteForm.value.nota })
+      .subscribe({
+        next: () => {
+          this.isNoteModalOpen = false;
+          this.list.get();
+        },
+        error: (err: any) => {
+          console.error('Error al guardar la nota:', err);
+        },
+      });
+  }
+
+  estadoVencimientoClase(estado?: EstadoVencimientoItem): string {
+    switch (estado) {
+      case EstadoVencimientoItem.Vencido:
+        return 'bg-danger';
+      case EstadoVencimientoItem.VenceHoy:
+        return 'bg-warning text-dark';
+      case EstadoVencimientoItem.ProximoAVencer:
+        return 'bg-info text-dark';
+      default:
+        return 'bg-secondary';
+    }
+  }
+
+  estadoVencimientoTexto(estado?: EstadoVencimientoItem, dias?: number | null): string {
+    switch (estado) {
+      case EstadoVencimientoItem.Vencido:
+        return '::Pantry:Expired';
+      case EstadoVencimientoItem.VenceHoy:
+        return '::Pantry:ExpiresToday';
+      case EstadoVencimientoItem.ProximoAVencer:
+        return dias === null || dias === undefined
+          ? '::Pantry:NoDate'
+          : '::Pantry:ExpiresIn';
+      default:
+        return '::Pantry:NoDate';
+    }
   }
 }

@@ -18,25 +18,33 @@ function configureRoutes() {
       layout: eLayoutType.application,
     },
     {
-      path: '/books',
-      name: '::Menu:Books',
-      iconClass: 'fas fa-book',
-      layout: eLayoutType.application,
-      requiredPolicy: 'SmartPantry.Books',
-    },
-    {
-      path: '/authors',
-      name: '::Menu:Authors',
-      iconClass: 'fas fa-user-edit',
-      layout: eLayoutType.application,
-      requiredPolicy: 'SmartPantry.Authors',
-    },
-    {
       path: '/my-pantry',
-      name: '::Menu:MyPantry', // Clave de localización que pides el TP[cite: 12]
+      name: '::Menu:MyPantry',
       iconClass: 'fas fa-box-open',
       order: 2,
       layout: eLayoutType.application,
+    },
+    {
+      path: '/product-search',
+      name: '::Menu:ProductSearch',
+      iconClass: 'fas fa-barcode',
+      order: 3,
+      layout: eLayoutType.application,
+    },
+    {
+      path: '/preferences',
+      name: '::Menu:Preferences',
+      iconClass: 'fas fa-heart',
+      order: 4,
+      layout: eLayoutType.application,
+    },
+    {
+      path: '/integration-metrics',
+      name: '::Menu:IntegrationMetrics',
+      iconClass: 'fas fa-chart-line',
+      order: 5,
+      layout: eLayoutType.application,
+      requiredPolicy: 'SmartPantry.Metricas',
     }
   ]);
 }

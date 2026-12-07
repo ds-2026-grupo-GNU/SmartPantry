@@ -16,13 +16,6 @@ public partial class SmartPantryProductoToProductoDtoMapper : MapperBase<Product
     public override partial void Map(Producto source, ProductoDto destination);
 }
 
-[Mapper(RequiredMappingStrategy = RequiredMappingStrategy.None)]
-public partial class SmartPantryCreateProductoDtoToProductoMapper : MapperBase<CreateProductoDto, Producto>
-{
-    public override partial Producto Map(CreateProductoDto source);
-    public override partial void Map(CreateProductoDto source, Producto destination);
-}
-
 // ==========================================
 // 2. MAPEOS DE LA PLANTILLA RESTAURADOS Y CORREGIDOS
 // (Usamos 'None' para que ignoren CreationTime, CreatorId, etc.)

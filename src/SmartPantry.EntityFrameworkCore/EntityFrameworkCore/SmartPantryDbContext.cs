@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using SmartPantry.Authors;
 using SmartPantry.Books;
 using SmartPantry.Despensa;
+using SmartPantry.IntegracionExterna;
+using SmartPantry.Preferencias;
 using SmartPantry.Productos;
 using Volo.Abp.AuditLogging.EntityFrameworkCore;
 using Volo.Abp.BackgroundJobs.EntityFrameworkCore;
@@ -37,18 +39,15 @@ public class SmartPantryDbContext :
 
     public DbSet<Producto> Productos { get; set; }
 
-    #region Entities from the modules
+    public DbSet<DespensaItem> DespensaItems { get; set; }
 
-    /* Notice: We only implemented IIdentityProDbContext and ISaasDbContext
-     * and replaced them for this DbContext. This allows you to perform JOIN
-     * queries for the entities of these modules over the repositories easily. You
-     * typically don't need that for other modules. But, if you need, you can
-     * implement the DbContext interface of the needed module and use ReplaceDbContext
-     * attribute just like IIdentityProDbContext and ISaasDbContext.
-     *
-     * More info: Replacing a DbContext of a module ensures that the related module
-     * uses this DbContext on runtime. Otherwise, it will use its own DbContext class.
-     */
+    public DbSet<AdvertenciaVencimiento> AdvertenciasVencimiento { get; set; }
+
+    public DbSet<PreferenciaAlimentaria> PreferenciasAlimentarias { get; set; }
+
+    public DbSet<RegistroLlamadaExterna> RegistrosLlamadasExternas { get; set; }
+
+    #region Entities from the modules
 
     // Identity
     public DbSet<IdentityUser> Users { get; set; }
@@ -106,29 +105,26 @@ public class SmartPantryDbContext :
             b.HasOne<Author>().WithMany().HasForeignKey(x => x.AuthorId).IsRequired();
         });
 
-        /* Configure your own tables/entities inside here */
-
-        /* Configure your own tables/entities inside here */
-
         builder.Entity<Producto>(b =>
         {
             b.ToTable(SmartPantryConsts.DbTablePrefix + "Productos", SmartPantryConsts.DbSchema);
-            b.ConfigureByConvention(); //auto configure for the base class props
+            b.ConfigureByConvention();
+
             b.Property(x => x.Nombre).IsRequired().HasMaxLength(ProductoConsts.MaxNombreLength);
-        });
-        builder.Entity<DespensaItem>(b =>
-        {
-            b.ToTable(SmartPantryConsts.DbTablePrefix + "DespensaItems", SmartPantryConsts.DbSchema);
-            b.ConfigureByConvention();
-        });
+            b.Property(x => x.CodigoBarras).HasMaxLength(ProductoConsts.MaxCodigoBarrasLength);
+            b.Property(x => x.Marca).HasMaxLength(ProductoConsts.MaxMarcaLength);
+            b.Property(x => x.ImagenUrl).HasMaxLength(ProductoConsts.MaxImagenUrlLength);
+            b.Property(x => x.Categorias).HasMaxLength(ProductoConsts.MaxCategoriasLength);
+            b.Property(x => x.Ingredientes).HasMaxLength(ProductoConsts.MaxIngredientesLength);
+            b.Property(x => x.Alergenos).HasMaxLength(ProductoConsts.MaxAlergenosLength);
+            b.Property(x => x.NutriScore).HasMaxLength(ProductoConsts.MaxNutriScoreLength);
+            b.Property(x => x.FuenteDatos).HasMaxLength(ProductoConsts.MaxFuenteDatosLength);
 
-        builder.Entity<AdvertenciaVencimiento>(b =>
-        {
-            b.ToTable(SmartPantryConsts.DbTablePrefix + "AdvertenciasVencimiento", SmartPantryConsts.DbSchema);
-            b.ConfigureByConvention();
-
-            // REGLA DE NEGOCIO: Índice único para garantizar la idempotencia a nivel de BD
-            b.HasIndex(x => x.DespensaItemId).IsUnique();
+            // Un código de barras identifica un único producto del catálogo. El filtro
+            // permite muchos productos sin código (carga manual).
+            b.HasIndex(x => x.CodigoBarras)
+                .IsUnique()
+                .HasFilter("CodigoBarras IS NOT NULL");
         });
 
         builder.Entity<DespensaItem>(b =>
@@ -140,13 +136,44 @@ public class SmartPantryDbContext :
             b.Property(x => x.Cantidad).HasPrecision(18, 3);
             b.Property(x => x.Unidad).HasMaxLength(DespensaConsts.MaxUnidadLength);
 
+            // RF-14: nota privada del propietario
+            b.Property(x => x.Nota).HasMaxLength(DespensaConsts.MaxNotaLength);
+
             // El listado de "Mi despensa" filtra siempre por dueño
             b.HasIndex(x => x.PropietarioId);
         });
+
+        builder.Entity<AdvertenciaVencimiento>(b =>
+        {
+            b.ToTable(SmartPantryConsts.DbTablePrefix + "AdvertenciasVencimiento", SmartPantryConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            // REGLA DE NEGOCIO: Índice único para garantizar la idempotencia a nivel de BD
+            b.HasIndex(x => x.DespensaItemId).IsUnique();
+        });
+
+        builder.Entity<PreferenciaAlimentaria>(b =>
+        {
+            b.ToTable(SmartPantryConsts.DbTablePrefix + "PreferenciasAlimentarias", SmartPantryConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.Alergenos).HasMaxLength(PreferenciaAlimentariaConsts.MaxAlergenosLength);
+            b.Property(x => x.Ingredientes).HasMaxLength(PreferenciaAlimentariaConsts.MaxIngredientesLength);
+
+            // Cada usuario tiene a lo sumo una fila de preferencias.
+            b.HasIndex(x => x.UsuarioId).IsUnique();
+        });
+
+        builder.Entity<RegistroLlamadaExterna>(b =>
+        {
+            b.ToTable(SmartPantryConsts.DbTablePrefix + "RegistrosLlamadasExternas", SmartPantryConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.Operacion).HasMaxLength(IntegracionExternaConsts.MaxOperacionLength);
+
+            // Las métricas se consultan siempre por rango de fechas.
+            b.HasIndex(x => x.Fecha);
+            b.HasIndex(x => new { x.Tipo, x.Fecha });
+        });
     }
-    public DbSet<DespensaItem> DespensaItems { get; set; }
-    public DbSet<AdvertenciaVencimiento> AdvertenciasVencimiento { get; set; }
-
-
 }
-

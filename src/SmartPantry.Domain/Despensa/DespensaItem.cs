@@ -14,6 +14,9 @@ public class DespensaItem : AuditedAggregateRoot<Guid>
     public decimal? Cantidad { get; set; }
     public string? Unidad { get; set; }
 
+    // RF-14: nota privada del propietario. Sólo se devuelve en las operaciones propias.
+    public string? Nota { get; set; }
+
     public DespensaItem()
     {
     }
@@ -48,6 +51,17 @@ public class DespensaItem : AuditedAggregateRoot<Guid>
         Cantidad = cantidad;
         Unidad = unidadNormalizada;
         FechaVencimiento = fechaVencimiento;
+    }
+
+    public void ActualizarNota(string? nota)
+    {
+        var notaNormalizada = string.IsNullOrWhiteSpace(nota) ? null : nota.Trim();
+        if (notaNormalizada != null)
+        {
+            Check.Length(notaNormalizada, nameof(nota), DespensaConsts.MaxNotaLength);
+        }
+
+        Nota = notaNormalizada;
     }
 
     // El worker de desactiva su advertencia en la próxima corrida.

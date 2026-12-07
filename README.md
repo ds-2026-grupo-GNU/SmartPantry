@@ -1,107 +1,220 @@
 # SmartPantry
 
-## Requisitos del Sistema
+Aplicación web para administrar una despensa personal y consultar información de productos alimenticios provenientes de Open Food Facts. El backend está construido con **ABP Framework** (ASP.NET Core, EF Core y SQL Server) y el frontend con **Angular**. La API propia es la única que consume el cliente: el JSON del proveedor externo nunca se expone como contrato público.
 
-Para ejecutar este proyecto de forma local, es necesario contar con las siguientes herramientas instaladas:
+> **Aviso importante:** las advertencias de alérgenos, ingredientes y vencimientos son **informativas**. No constituyen consejo médico, diagnóstico ni garantía de aptitud de un producto para una persona. Ante una alergia o condición médica, verificá siempre la información del envase y consultá a un profesional.
 
-* **IDE:** Visual Studio 2022 o Visual Studio 2026, con la carga de trabajo *Desarrollo de ASP.NET y web*.
-* **Entorno de ejecución:** Node.js 24.15.0 o superior (Angular 22 no es compatible con Node 22.11.0).
-* **Gestor de paquetes Frontend:** Yarn 1.22.x (disponible globalmente en la consola).
-* **Motor de Base de Datos:** SQL Server Developer o SQL Server Express (instancia local, no usar base de datos remota).
-* **Gestor de Base de Datos:** SQL Server Management Studio (SSMS)\[cite: 1].
-* **Herramientas CLI:** ABP Studio Desktop y Git\[cite: 1].
+---
 
-\---
+## Alcance funcional
 
-## Configuración Local (Base de Datos)
+| RF | Funcionalidad | Dónde se usa |
+| --- | --- | --- |
+| RF-01 | Autenticación de usuarios | Módulo Account de ABP |
+| RF-02 | Perfil de usuario | Módulo Account de ABP |
+| RF-03 | Preferencias de alérgenos/ingredientes y alertas | Pantalla **Preferencias alimentarias** |
+| RF-05 | Búsqueda por código de barras | Pantalla **Buscar productos** |
+| RF-06 | Búsqueda por texto (nombre, marca, categoría) | Pantalla **Buscar productos** |
+| RF-07 | Detalle del producto con los datos disponibles | Resultado de búsqueda |
+| RF-08 | Persistencia interna sin duplicar códigos de barras | Botón **Guardar** del resultado |
+| RF-09 | Datos incompletos informados sin inventar valores | Resultado de búsqueda y despensa |
+| RF-10 | Agregar un producto a la despensa | Pantalla **Mi despensa** |
+| RF-11 | Listar, editar, marcar consumido y eliminar ítems propios | Pantalla **Mi despensa** |
+| RF-12 | Advertencias informativas según preferencias | API de preferencias y despensa |
+| RF-13 | Identificación de vencimientos con umbral por usuario | Pantalla **Mi despensa** |
+| RF-14 | Nota privada por ítem de despensa | Pantalla **Mi despensa** |
+| RF-15 | Proceso periódico e idempotente de vencimientos | Worker en segundo plano |
+| HU-05 | Métricas de la integración externa para administradores | Pantalla **Métricas de integración** |
 
-El proyecto utiliza Entity Framework Core con SQL Server\[cite: 1]. Antes de ejecutar las migraciones, debes configurar la cadena de conexión apuntando a tu instancia local de SQL Server.
+### Incrementos entregados
 
-Ubica y edita la sección `ConnectionStrings` en los siguientes dos archivos:
+1. **Catálogo y persistencia:** consulta por código de barras, búsqueda por texto, detalle normalizado, guardado de productos externos, deduplicación por código de barras y manejo explícito de datos faltantes.
+2. **Preferencias y advertencias:** administración de alérgenos e ingredientes, comparación normalizada (mayúsculas, acentos y alias frecuentes en español/inglés), alertas informativas y umbral de vencimiento configurable por usuario.
+3. **Despensa y administración:** notas privadas, estado de vencimiento por ítem, worker idempotente de advertencias, métricas de integración protegidas por el permiso `SmartPantry.Metricas` y limpieza de las pantallas de ejemplo de la plantilla.
 
-1. `src/SmartPantry.DbMigrator/appsettings.json`\[cite: 1]
-2. `src/SmartPantry.HttpApi.Host/appsettings.json`\[cite: 1]
+---
 
-Reemplaza el valor de `Default` por tu cadena de conexión local usando autenticación de Windows. Por ejemplo:
-
-```json
-{
-  "ConnectionStrings": {
-    "Default": "Server=(localdb)\\\\MSSQLLocalDB; Database=SmartPantry; Trusted\_Connection=True"
-  }
-}
-```
-
-\##Puesta en Marcha
-Para levantar el proyecto desde cero, ejecuta los siguientes comandos desde la raíz del repositorio:
-
-1. Restaurar dependencias globales
-abp install-libs
-2. Ejecutar las migraciones iniciales (DbMigrator)
-Este paso es obligatorio para crear las tablas base de infraestructura provistas por ABP (usuarios, roles, permisos, registros de auditoría) en tu base de datos local\[cite: 1].
-dotnet run --project .\\src\\SmartPantry.DbMigrator
-3. Iniciar el Backend (API Host)
-dotnet run --project .\\src\\SmartPantry.HttpApi.Host
-4. Iniciar el Frontend (Angular)
-La interfaz de Angular consume el HttpApi.Host mediante HTTP y no accede directamente a la base de datos\[cite: 1]. Abre una nueva terminal, navega a la carpeta de Angular e inicia la aplicación:
+## Arquitectura
 
 ```
-  cd angular
-  yarn install
-  yarn start
+src/
+  SmartPantry.Domain.Shared     Constantes, enums, permisos y localización (es/en)
+  SmartPantry.Domain            Entidades, reglas de negocio, calculadora de vencimiento
+  SmartPantry.Application.Contracts  DTOs e interfaces de aplicación
+  SmartPantry.Application       AppServices, evaluación de preferencias, registro de métricas
+  SmartPantry.EntityFrameworkCore    DbContext, configuraciones y migraciones
+  SmartPantry.HttpApi.Host      API, autenticación, clientes HTTP y worker
+  SmartPantry.DbMigrator        Migraciones y datos iniciales
+angular/                        Aplicación Angular (sólo consume la API propia)
+test/                           Pruebas unitarias e integración
 ```
 
-\##Verificación Continua (CI)
-El grupo ejecuta los siguientes comandos de forma local para comprobar que el código compila y pasa las pruebas de forma exitosa antes de integrarlo mediante un Pull Request\[cite: 1]:
+- Los `AppService` propios están protegidos con `[Authorize]`.
+- La pertenencia de un ítem se obtiene de `ICurrentUser`, nunca de un `UserId` enviado por el cliente.
+- Si un ítem no existe o pertenece a otro usuario, la API responde **404**, sin revelar su existencia.
+- El worker no depende de una sesión HTTP y opera con fechas **UTC**.
 
-Comandos de verificación Backend (.NET):
+---
 
+## Requisitos
+
+- Visual Studio 2022 o superior con la carga de trabajo **Desarrollo de ASP.NET y web**.
+- .NET SDK compatible con el proyecto (`net10.0`).
+- Node.js 24.15.0 o superior.
+- Yarn 1.22.x.
+- SQL Server Developer/Express o LocalDB.
+- Git.
+
+No se requieren claves ni tokens para las APIs externas utilizadas.
+
+---
+
+## Configuración local
+
+1. Configurá la cadena de conexión en:
+
+   - `src/SmartPantry.DbMigrator/appsettings.json`
+   - `src/SmartPantry.HttpApi.Host/appsettings.json`
+
+   Ejemplo con LocalDB:
+
+   ```json
+   {
+     "ConnectionStrings": {
+       "Default": "Server=(LocalDb)\\MSSQLLocalDB;Database=SmartPantry;Trusted_Connection=True;TrustServerCertificate=true"
+     }
+   }
+   ```
+
+2. Restaurá las librerías de cliente:
+
+   ```bash
+   abp install-libs
+   ```
+
+3. Aplicá las migraciones (incluye la migración `IncrementoFinalCatalogoPreferenciasMetricas`):
+
+   ```bash
+   dotnet run --project ./src/SmartPantry.DbMigrator
+   ```
+
+4. Iniciá el backend:
+
+   ```bash
+   dotnet run --project ./src/SmartPantry.HttpApi.Host
+   ```
+
+   La API y Swagger quedan disponibles en `https://localhost:44349`.
+
+5. Iniciá el frontend en otra terminal:
+
+   ```bash
+   cd angular
+   yarn install
+   yarn start
+   ```
+
+   La aplicación queda disponible en `http://localhost:4200`.
+
+El usuario administrador de desarrollo lo crea la plantilla de ABP. El permiso de métricas se concede automáticamente al rol `admin` mediante un `IDataSeedContributor`.
+
+---
+
+## Integración externa
+
+| Operación | Proveedor | Endpoint |
+| --- | --- | --- |
+| Consulta por código de barras | Open Food Facts – Product Opener API v3 | `GET https://world.openfoodfacts.org/api/v3/product/{codigo}?fields=...` |
+| Búsqueda por texto | Search-a-licious (Open Food Facts) | `POST https://search.openfoodfacts.org/search` |
+
+- Sólo se solicitan los campos necesarios.
+- La respuesta del proveedor se traduce a DTOs internos (`ExternalProductDto`, `ProductoExternoDto`); el JSON externo no forma parte del contrato de la API.
+- Los errores del proveedor se traducen a estados funcionales: `NoEncontrado`, `LimiteDeConsultas` y `ProveedorNoDisponible`.
+- Cada llamada se registra para las métricas de HU-05. Un fallo al registrar la métrica nunca interrumpe la operación principal.
+- La UI muestra la fuente de los datos y el aviso de que la información es orientativa.
+- Las pruebas automatizadas reemplazan los clientes externos por dobles: **no requieren Internet**.
+
+### Endpoints propios principales
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| `GET` | `/api/app/catalogo-externo/por-codigo` | Consulta por código de barras |
+| `POST` | `/api/app/catalogo-externo/buscar-por-texto` | Búsqueda por texto |
+| `POST` | `/api/app/producto/guardar-desde-externo` | Guarda/actualiza un producto externo |
+| `GET` / `PUT` | `/api/app/preferencia-alimentaria` | Lee/actualiza preferencias del usuario |
+| `POST` | `/api/app/preferencia-alimentaria/evaluar-producto/{productoId}` | Evalúa un producto contra las preferencias |
+| `GET` | `/api/app/despensa-item` | Lista paginada de la despensa del usuario |
+| `POST` | `/api/app/despensa-item/{id}/actualizar-nota` | Guarda la nota privada de un ítem |
+| `POST` | `/api/app/despensa-item/{id}/marcar-consumido` | Marca un ítem como consumido |
+| `GET` | `/api/app/metricas-integracion?desde=...&hasta=...` | Métricas de integración (permiso `SmartPantry.Metricas`) |
+
+---
+
+## Decisiones de negocio y técnicas
+
+### Preferencias y advertencias (RF-03, RF-12)
+
+- Los alérgenos e ingredientes se guardan como listas normalizadas (texto separado por comas, sin distinción de mayúsculas ni acentos).
+- Se reconocen alias frecuentes en español e inglés para alérgenos comunes.
+- Si el producto no informa alérgenos o ingredientes, el resultado es **no verificable**: el sistema no inventa ni presume ausencia.
+- La comparación está encapsulada en `EvaluadorPreferencias`, reutilizable desde cualquier flujo.
+- Las advertencias son informativas y nunca bloquean el guardado ni el consumo.
+
+### Vencimientos (RF-13, RF-15)
+
+- El umbral por defecto es de **3 días** (`DespensaConsts.DiasUmbralAvisoVencimiento`) y puede configurarse por usuario.
+- El worker procesa ítems disponibles y aquellos con una advertencia activa, compara fechas UTC por día calendario y **crea, actualiza, desactiva o reactiva** una única advertencia por ítem.
+- La idempotencia se apoya en una clave lógica por `DespensaItemId` y un índice único en base de datos. Ejecuciones repetidas no generan duplicados ni escrituras innecesarias.
+- Los ítems consumidos se conservan como historial; no se eliminan automáticamente.
+
+### Catálogo y persistencia (RF-05 a RF-09)
+
+- Un producto externo se guarda con los datos ya consultados; si el código de barras existe, se actualiza en lugar de duplicarse.
+- El código de barras se normaliza y se protege con un índice único filtrado.
+- Los campos ausentes se muestran como no especificados, sin completar valores por inferencia.
+
+### Despensa, notas y aislamiento (RF-10, RF-11, RF-14)
+
+- La lista utiliza `ListService` de ABP para paginación y recarga.
+- Las fechas se persisten en UTC y se muestran con el formato regional del navegador.
+- Las notas son privadas por usuario, con un máximo de 1000 caracteres.
+- Errores de lectura: mensaje localizado y botón de reintento. Errores de escritura: notificación global de ABP.
+
+### Métricas y administración (HU-05)
+
+- El panel muestra totales, tasa de éxito, duración promedio y desglose por tipo de llamada.
+- Sólo es accesible con el permiso `SmartPantry.Metricas`; el menú y la ruta también respetan esa política.
+- No se almacenan tokens, credenciales ni el cuerpo completo de las respuestas externas.
+
+---
+
+## Pruebas y verificación
+
+Backend:
+
+```bash
+dotnet build ./SmartPantry.slnx --configuration Debug
+dotnet test ./SmartPantry.slnx --configuration Debug --no-build
 ```
-  dotnet build ./SmartPantry.slnx --configuration Debug --no-restore
-  dotnet test ./SmartPantry.slnx --configuration Debug --no-build
+
+Frontend:
+
+```bash
+cd angular
+yarn build
+yarn test:run
 ```
 
-Comandos de verificación Frontend (Angular):
+Estado actual:
 
-```
-  cd angular
-  yarn build
-  yarn test --watch=false --browsers=ChromeHeadless
-```
+- **Backend:** 73 pruebas correctas (Domain 15, Application 9, EF Core 49), incluyendo integración con SQLite en memoria y clientes externos simulados.
+- **Frontend:** compilación de producción correcta y pruebas de componentes correctas.
+- El workflow de CI ejecuta restore/build/test del backend y `yarn install --frozen-lockfile`, `yarn build` y `yarn test:run` del frontend.
 
+---
 
+## Seguridad y datos
 
-\## Decisiones Técnicas y de Negocio - Pantalla Mi Despensa (RF-11)
-
-
-
-\### 1. Paginación y uso de `ListService`
-
-La especificación técnica indica que la pantalla debe presentar los ítems de forma paginada\[cite: 1, 3]. Por ello, se implementó el `ListService` provisto por `@abp/ng.core`\[cite: 3]. Este servicio maneja nativamente el estado del listado (incluyendo paginación, ordenamiento y actualización), la suscripción a eventos de recarga (mediante `hookToQuery`) y la inyección transparente de los parámetros de consulta requeridos por el proxy generado (`DespensaItemService.getList`).
-
-
-
-\### 2. Tratamiento de los Ítems Consumidos (RF-06)
-
-De acuerdo a la regla de negocio 6, los ítems marcados como consumidos no se borran automáticamente de la base de datos\[cite: 3]. El equipo decidió \*\*conservarlos como historial\*\*. En la interfaz actual, al pulsar "Marcar como Consumido", el registro actualiza su estado interno en el BackEnd (cambiando de \*Disponible\* a \*Consumido\*). La vista principal de "Mi Despensa" se recarga automáticamente tras la operación. Queda a criterio de futuras iteraciones (fuera del alcance de RF-11) agregar un filtro visual o una pestaña separada para consultar el "Historial de Consumidos".
-
-
-
-\### 3. Criterio de Fechas de Vencimiento
-
-Las fechas de vencimiento en la tabla y en el formulario de edición se presentan formateadas de acuerdo a la configuración regional del navegador del usuario (Local Time)\[cite: 3]. Sin embargo, la persistencia en el BackEnd y el Worker de notificaciones del TP08 operan estrictamente en \*\*UTC\*\*\[cite: 3]. Se asume que el proxy de ABP y los interceptores de Angular manejan la conversión implícita de zona horaria al enviar y recibir los DTOs, garantizando que el Worker evalúe el vencimiento de manera consistente, independientemente del huso horario del cliente web.
-
-
-
-\### 4. Estrategia de Manejo de Errores
-
-Se optó por un manejo explícito de errores a nivel de componente para las operaciones de lectura (Listado)\[cite: 3]. Si la llamada inicial al BackEnd falla (ej: servidor caído o error 500), la suscripción captura el error, activa el flag `hasError = true` y detiene el indicador de carga (`isLoading = false`)\[cite: 3]. Esto renderiza un bloque de error localizado (`Pantry:Error`) que incluye un botón de "Reintentar" (`Pantry:Retry`)\[cite: 3], mejorando la usabilidad\[cite: 3].
-
-Para las operaciones de escritura (crear, editar, eliminar), se delega el manejo del error al interceptor global predeterminado de ABP (`ErrorHandler`), el cual despliega automáticamente notificaciones tipo \*toast\* con los detalles (ej. 403 Forbidden o 400 Bad Request por validaciones del dominio)\[cite: 3].
-
-
-
-\### 5. Autorización y Seguridad (Aislamiento de Usuario)
-
-La interfaz oculta condicionalmente los botones para evitar envíos inválidos, pero \*\*la verdadera seguridad recae en el servidor\*\*\[cite: 1, 5]. El `AppService` de C# exige autenticación (`\[Authorize]`)\[cite: 1] y verifica que el `CreatorId` del registro coincida con el `ICurrentUser.Id` antes de ejecutar una lectura, actualización o eliminación\[cite: 1]. Cualquier intento de manipular un ítem ajeno (por ejemplo, alterando el ID en la petición HTTP) es interceptado por el BackEnd, devolviendo un error \*\*403 Forbidden\*\*\[cite: 1], tal como se comprobó y documentó mediante Swagger\[cite: 2, 4].
-
+- No se incluyen secretos, tokens ni cadenas de conexión reales en el repositorio.
+- No se debe usar una base de datos remota para el desarrollo local.
+- La información de productos se obtiene de Open Food Facts y puede estar incompleta o desactualizada; la aplicación la presenta como referencia y no como verdad absoluta.

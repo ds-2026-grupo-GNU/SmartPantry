@@ -20,7 +20,10 @@ public static class SmartPantryPermissions
         public const string Edit = Default + ".Edit";
         public const string Delete = Default + ".Delete";
     }
-    
-    //Add your own permission names. Example:
-    //public const string MyPermission1 = GroupName + ".MyPermission1";
+
+    // HU-05: métricas de integración visibles sólo para administradores.
+    public static class Metricas
+    {
+        public const string Default = GroupName + ".Metricas";
+    }
 }

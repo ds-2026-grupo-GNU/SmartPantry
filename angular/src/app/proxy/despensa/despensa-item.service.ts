@@ -1,4 +1,9 @@
-import type { CreateDespensaItemDto, DespensaItemDto, UpdateDespensaItemDto } from './models';
+import type {
+  ActualizarNotaDespensaItemDto,
+  CreateDespensaItemDto,
+  DespensaItemDto,
+  UpdateDespensaItemDto,
+} from './models';
 import { RestService, Rest } from '@abp/ng.core';
 import type { PagedResultDto, PagedResultRequestDto } from '@abp/ng.core';
 import { Injectable, inject } from '@angular/core';
@@ -10,6 +15,15 @@ export class DespensaItemService {
   private restService = inject(RestService);
   apiName = 'Default';
   
+
+  actualizarNota = (id: string, input: ActualizarNotaDespensaItemDto, config?: Partial<Rest.Config>) =>
+    this.restService.request<any, DespensaItemDto>({
+      method: 'PUT',
+      headers: { Accept: 'application/json' },
+      url: `/api/app/despensa-item/${id}/actualizar-nota`,
+      body: input,
+    },
+    { apiName: this.apiName,...config });
 
   create = (input: CreateDespensaItemDto, config?: Partial<Rest.Config>) =>
     this.restService.request<any, DespensaItemDto>({
