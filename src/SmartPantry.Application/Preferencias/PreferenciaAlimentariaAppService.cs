@@ -3,13 +3,14 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using SmartPantry.Productos;
+using SmartPantry.Seguridad;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Users;
 
 namespace SmartPantry.Preferencias;
 
-[Authorize]
+[Authorize(UsuarioAutenticadoRequirement.PolicyName)]
 public class PreferenciaAlimentariaAppService : SmartPantryAppService, IPreferenciaAlimentariaAppService
 {
     private readonly IRepository<PreferenciaAlimentaria, Guid> _preferenciasRepository;

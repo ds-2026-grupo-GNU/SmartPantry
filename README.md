@@ -219,9 +219,34 @@ yarn build
 yarn test:run
 ```
 
+### Cobertura unitaria (Domain y Application)
+
+La cobertura se mide sólo sobre el código propio de reglas y casos de uso de `SmartPantry.Domain`
+y `SmartPantry.Application`. El archivo `CodeCoverage.runsettings` de la raíz incluye esos dos
+ensamblados y excluye ensamblados de test, DTOs, migraciones, código generado, seeders,
+arranque/configuración, mapeos y el código de ejemplo de la plantilla de ABP.
+
+```bash
+dotnet test test/SmartPantry.Domain.Tests/SmartPantry.Domain.Tests.csproj \
+  --settings CodeCoverage.runsettings --collect:"Code Coverage;Format=Cobertura"
+
+dotnet test test/SmartPantry.Application.Tests/SmartPantry.Application.Tests.csproj \
+  --settings CodeCoverage.runsettings --collect:"Code Coverage;Format=Cobertura"
+```
+
+Cada corrida genera un informe Cobertura en `TestResults/`. La cobertura consolidada se calcula
+uniendo las líneas por archivo y número de línea (para no duplicar las que aparecen en ambos
+informes) y aplicando `100 × líneas cubiertas / líneas válidas`, sin promediar porcentajes.
+
+Resultado de referencia de esta rama: **821 / 877 líneas = 93,6 %**, por encima del mínimo
+exigido de 70 %.
+
 Estado actual:
 
-- **Backend:** 73 pruebas correctas (Domain 15, Application 9, EF Core 49), incluyendo integración con SQLite en memoria y clientes externos simulados.
+- **Backend:** 157 pruebas correctas (Domain 44, Application 49, EF Core 64), incluyendo
+  integración con SQLite en memoria, clientes externos simulados, pruebas unitarias de los
+  AppServices y de las reglas de dominio con dobles, y una prueba de acceso anónimo con la
+  autorización real de ABP.
 - **Frontend:** compilación de producción correcta y pruebas de componentes correctas.
 - El workflow de CI ejecuta restore/build/test del backend y `yarn install --frozen-lockfile`, `yarn build` y `yarn test:run` del frontend.
 
@@ -229,6 +254,11 @@ Estado actual:
 
 ## Seguridad y datos
 
+- Los AppServices propios usan la política `SmartPantry.UsuarioAutenticado`, que exige un usuario
+  autenticado en el propio interceptor de ABP (no sólo en el middleware HTTP). Así una llamada
+  interna anónima tampoco puede ejecutar la operación.
+- La propiedad de los datos se comprueba siempre contra el usuario del token; un ítem o una nota
+  ajenos responden 404 y nunca se modifican.
 - No se incluyen secretos, tokens ni cadenas de conexión reales en el repositorio.
 - No se debe usar una base de datos remota para el desarrollo local.
 - La información de productos se obtiene de Open Food Facts y puede estar incompleta o desactualizada; la aplicación la presenta como referencia y no como verdad absoluta.

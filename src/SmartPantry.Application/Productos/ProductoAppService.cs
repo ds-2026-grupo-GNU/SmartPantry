@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
+using SmartPantry.Seguridad;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
@@ -8,7 +9,7 @@ using Volo.Abp.Domain.Repositories;
 
 namespace SmartPantry.Productos;
 
-[Authorize]
+[Authorize(UsuarioAutenticadoRequirement.PolicyName)]
 public class ProductoAppService :
     CrudAppService<
         Producto,

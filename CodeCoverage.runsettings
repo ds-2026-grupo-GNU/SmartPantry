@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="Code Coverage" uri="datacollector://Microsoft/CodeCoverage/2.0">
+        <Configuration>
+          <CodeCoverage>
+            <!-- Cobertura unitaria: solo los ensamblados propios de Domain y Application.
+                 Los ensamblados de test y los de Contracts/EntityFrameworkCore quedan afuera. -->
+            <ModulePaths>
+              <Include>
+                <ModulePath>.*SmartPantry\.Domain\.dll$</ModulePath>
+                <ModulePath>.*SmartPantry\.Application\.dll$</ModulePath>
+              </Include>
+            </ModulePaths>
+            <IncludeTestAssembly>false</IncludeTestAssembly>
+            <!-- Se excluye lo que no implementa reglas ni casos de uso:
+                 DTOs, migraciones, código generado, seeders/arranque/configuración,
+                 mapeos y el código de ejemplo que trae la plantilla de ABP. -->
+            <Sources>
+              <Exclude>
+                <Source>.*[\\/]Migrations[\\/].*</Source>
+                <Source>.*\.g\.cs$</Source>
+                <Source>.*Dto\.cs$</Source>
+                <Source>.*Consts\.cs$</Source>
+                <Source>.*Module\.cs$</Source>
+                <Source>.*Profile\.cs$</Source>
+                <Source>.*Mappers\.cs$</Source>
+                <Source>.*SeedContributor\.cs$</Source>
+                <Source>.*DataSeederContributor\.cs$</Source>
+                <Source>.*DbMigrationService\.cs$</Source>
+                <Source>.*DbSchemaMigrator\.cs$</Source>
+                <Source>.*SettingDefinitionProvider\.cs$</Source>
+                <Source>.*AssemblyInfo\.cs$</Source>
+                <Source>.*[\\/]Settings[\\/].*</Source>
+                <Source>.*[\\/]OpenIddict[\\/].*</Source>
+                <Source>.*[\\/]Authors[\\/].*</Source>
+                <Source>.*[\\/]Books[\\/].*</Source>
+              </Exclude>
+            </Sources>
+          </CodeCoverage>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>
