@@ -5,6 +5,11 @@ export interface ActualizarPreferenciaAlimentariaDto {
   diasUmbralVencimiento?: number;
 }
 
+export interface EvaluarProductoExternoDto {
+  alergenos?: string | null;
+  ingredientes?: string | null;
+}
+
 export interface EvaluacionProductoDto {
   productoId?: string;
   estado?: EstadoEvaluacionPreferencias;

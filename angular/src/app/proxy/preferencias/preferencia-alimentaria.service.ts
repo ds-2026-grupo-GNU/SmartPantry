@@ -1,6 +1,7 @@
 import type {
   ActualizarPreferenciaAlimentariaDto,
   EvaluacionProductoDto,
+  EvaluarProductoExternoDto,
   PreferenciaAlimentariaDto,
 } from './models';
 import { RestService, Rest } from '@abp/ng.core';
@@ -18,6 +19,15 @@ export class PreferenciaAlimentariaService {
       method: 'POST',
       headers: { Accept: 'application/json' },
       url: `/api/app/preferencia-alimentaria/evaluar-producto/${productoId}`,
+    },
+    { apiName: this.apiName,...config });
+
+  evaluarProductoExterno = (input: EvaluarProductoExternoDto, config?: Partial<Rest.Config>) =>
+    this.restService.request<any, EvaluacionProductoDto>({
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      url: '/api/app/preferencia-alimentaria/evaluar-producto-externo',
+      body: input,
     },
     { apiName: this.apiName,...config });
 

@@ -80,9 +80,31 @@ public class PreferenciaAlimentariaAppService : SmartPantryAppService, IPreferen
 
         var resultado = EvaluadorPreferencias.Evaluar(producto, preferencias);
 
+        return MapEvaluacion(producto.Id, resultado, preferencias);
+    }
+
+    public async Task<EvaluacionProductoDto> EvaluarProductoExternoAsync(EvaluarProductoExternoDto input)
+    {
+        var preferencias = await _preferenciasRepository.FirstOrDefaultAsync(
+            x => x.UsuarioId == CurrentUser.GetId());
+
+        var resultado = EvaluadorPreferencias.Evaluar(
+            input.Alergenos,
+            input.Ingredientes,
+            preferencias?.ObtenerAlergenos(),
+            preferencias?.ObtenerIngredientes());
+
+        return MapEvaluacion(null, resultado, preferencias);
+    }
+
+    private static EvaluacionProductoDto MapEvaluacion(
+        Guid? productoId,
+        ResultadoEvaluacionPreferencias resultado,
+        PreferenciaAlimentaria? preferencias)
+    {
         return new EvaluacionProductoDto
         {
-            ProductoId = producto.Id,
+            ProductoId = productoId ?? Guid.Empty,
             Estado = resultado.Estado,
             Coincidencias = resultado.Coincidencias,
             MostrarAlertas = preferencias?.MostrarAlertas ?? true

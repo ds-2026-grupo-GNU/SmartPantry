@@ -128,6 +128,43 @@ public class PreferenciaAlimentaria_Tests : SmartPantryEntityFrameworkCoreTestBa
         evaluacion.Estado.ShouldBe(EstadoEvaluacionPreferencias.NoVerificable);
     }
 
+    [Fact]
+    public async Task Deberia_Evaluar_Producto_Externo_Sin_Guardarlo()
+    {
+        await _appService.UpdateAsync(new ActualizarPreferenciaAlimentariaDto
+        {
+            Alergenos = ["leche"],
+            Ingredientes = [],
+            DiasUmbralVencimiento = 3
+        });
+
+        // RF-12: el detalle de un producto externo puede evaluarse antes de guardarlo.
+        var evaluacion = await _appService.EvaluarProductoExternoAsync(new EvaluarProductoExternoDto
+        {
+            Alergenos = "milk, nuts",
+            Ingredientes = "azúcar, aceite de palma"
+        });
+
+        evaluacion.Estado.ShouldBe(EstadoEvaluacionPreferencias.Coincidencia);
+        evaluacion.Coincidencias.ShouldContain("leche");
+        evaluacion.ProductoId.ShouldBe(Guid.Empty);
+    }
+
+    [Fact]
+    public async Task Deberia_Informar_No_Verificable_En_Producto_Externo_Sin_Datos()
+    {
+        await _appService.UpdateAsync(new ActualizarPreferenciaAlimentariaDto
+        {
+            Alergenos = ["leche"],
+            Ingredientes = [],
+            DiasUmbralVencimiento = 3
+        });
+
+        var evaluacion = await _appService.EvaluarProductoExternoAsync(new EvaluarProductoExternoDto());
+
+        evaluacion.Estado.ShouldBe(EstadoEvaluacionPreferencias.NoVerificable);
+    }
+
     private async Task<Guid> CrearProductoAsync(string? alergenos, string? ingredientes)
     {
         var producto = new Producto(Guid.NewGuid(), "Producto de prueba");

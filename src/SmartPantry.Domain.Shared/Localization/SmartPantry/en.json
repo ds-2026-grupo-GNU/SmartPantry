@@ -117,6 +117,10 @@
     "Search:Nova": "NOVA",
     "Search:Barcode": "Code",
     "Search:NoName": "Unnamed product",
+    "Search:Detail": "View details",
+    "Search:ProductDetail": "Product details",
+    "Search:NotInformed": "Not provided by the provider",
+    "Search:PreferenceCheck": "Check against your preferences",
 
     "Menu:Preferences": "Food preferences",
     "Preferences:Title": "Food preferences",
@@ -136,6 +140,7 @@
     "Preferences:State:Coincidencia": "Matches your preferences",
     "Preferences:State:NoVerificable": "Non-verifiable: product data is missing",
     "Preferences:Matches": "Matches",
+    "Preferences:AlertsHidden": "On-screen warnings are turned off.",
 
     "Menu:IntegrationMetrics": "Integration metrics",
     "Metrics:Title": "External integration metrics",

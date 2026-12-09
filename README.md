@@ -15,12 +15,12 @@ Aplicación web para administrar una despensa personal y consultar información 
 | RF-03 | Preferencias de alérgenos/ingredientes y alertas | Pantalla **Preferencias alimentarias** |
 | RF-05 | Búsqueda por código de barras | Pantalla **Buscar productos** |
 | RF-06 | Búsqueda por texto (nombre, marca, categoría) | Pantalla **Buscar productos** |
-| RF-07 | Detalle del producto con los datos disponibles | Resultado de búsqueda |
+| RF-07 | Detalle del producto con los datos disponibles | Modal de detalle en **Buscar productos** |
 | RF-08 | Persistencia interna sin duplicar códigos de barras | Botón **Guardar** del resultado |
-| RF-09 | Datos incompletos informados sin inventar valores | Resultado de búsqueda y despensa |
+| RF-09 | Datos incompletos informados sin inventar valores | Modal de detalle, resultado de búsqueda y despensa |
 | RF-10 | Agregar un producto a la despensa | Pantalla **Mi despensa** |
 | RF-11 | Listar, editar, marcar consumido y eliminar ítems propios | Pantalla **Mi despensa** |
-| RF-12 | Advertencias informativas según preferencias | API de preferencias y despensa |
+| RF-12 | Advertencias informativas según preferencias | Detalle, guardado, despensa y API de preferencias |
 | RF-13 | Identificación de vencimientos con umbral por usuario | Pantalla **Mi despensa** |
 | RF-14 | Nota privada por ítem de despensa | Pantalla **Mi despensa** |
 | RF-15 | Proceso periódico e idempotente de vencimientos | Worker en segundo plano |
@@ -31,6 +31,7 @@ Aplicación web para administrar una despensa personal y consultar información 
 1. **Catálogo y persistencia:** consulta por código de barras, búsqueda por texto, detalle normalizado, guardado de productos externos, deduplicación por código de barras y manejo explícito de datos faltantes.
 2. **Preferencias y advertencias:** administración de alérgenos e ingredientes, comparación normalizada (mayúsculas, acentos y alias frecuentes en español/inglés), alertas informativas y umbral de vencimiento configurable por usuario.
 3. **Despensa y administración:** notas privadas, estado de vencimiento por ítem, worker idempotente de advertencias, métricas de integración protegidas por el permiso `SmartPantry.Metricas` y limpieza de las pantallas de ejemplo de la plantilla.
+4. **Detalle y evaluación previa:** modal con todos los datos disponibles del producto, aviso explícito de campos no informados y comparación con las preferencias al abrir el detalle o guardar, sin exponer JSON del proveedor.
 
 ---
 
@@ -147,7 +148,8 @@ El usuario administrador de desarrollo lo crea la plantilla de ABP. El permiso d
 | `POST` | `/api/app/catalogo-externo/buscar-por-texto` | Búsqueda por texto |
 | `POST` | `/api/app/producto/guardar-desde-externo` | Guarda/actualiza un producto externo |
 | `GET` / `PUT` | `/api/app/preferencia-alimentaria` | Lee/actualiza preferencias del usuario |
-| `POST` | `/api/app/preferencia-alimentaria/evaluar-producto/{productoId}` | Evalúa un producto contra las preferencias |
+| `POST` | `/api/app/preferencia-alimentaria/evaluar-producto/{productoId}` | Evalúa un producto guardado contra las preferencias |
+| `POST` | `/api/app/preferencia-alimentaria/evaluar-producto-externo` | Evalúa datos de un producto externo antes de guardarlo |
 | `GET` | `/api/app/despensa-item` | Lista paginada de la despensa del usuario |
 | `POST` | `/api/app/despensa-item/{id}/actualizar-nota` | Guarda la nota privada de un ítem |
 | `POST` | `/api/app/despensa-item/{id}/marcar-consumido` | Marca un ítem como consumido |
@@ -175,6 +177,8 @@ El usuario administrador de desarrollo lo crea la plantilla de ABP. El permiso d
 ### Catálogo y persistencia (RF-05 a RF-09)
 
 - Un producto externo se guarda con los datos ya consultados; si el código de barras existe, se actualiza en lugar de duplicarse.
+- El detalle del producto muestra nombre, marca, imagen, categorías, ingredientes, alérgenos, Nutri-Score y NOVA. Cada campo ausente se indica como **no informado por el proveedor**.
+- Al abrir el detalle y al guardar, el producto se compara con las preferencias del usuario mediante el mismo evaluador reutilizable; el aviso se muestra sólo si el usuario habilitó las alertas en pantalla.
 - El código de barras se normaliza y se protege con un índice único filtrado.
 - Los campos ausentes se muestran como no especificados, sin completar valores por inferencia.
 

@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CoreModule } from '@abp/ng.core';
+import { ThemeSharedModule } from '@abp/ng.theme.shared';
 
 import { CatalogoExternoService } from '../proxy/catalogo-externo/catalogo-externo.service';
 import {
@@ -10,19 +11,22 @@ import {
 } from '../proxy/catalogo-externo/models';
 import { EstadoConsultaProductoExterno } from '../proxy/catalogo-externo/estado-consulta-producto-externo.enum';
 import { ProductoService } from '../proxy/productos/producto.service';
+import { PreferenciaAlimentariaService } from '../proxy/preferencias/preferencia-alimentaria.service';
+import { EstadoEvaluacionPreferencias, EvaluacionProductoDto } from '../proxy/preferencias/models';
 
 type ModoBusqueda = 'codigo' | 'texto';
 
 @Component({
   selector: 'app-product-search',
   standalone: true,
-  imports: [CommonModule, CoreModule, ReactiveFormsModule],
+  imports: [CommonModule, CoreModule, ReactiveFormsModule, ThemeSharedModule],
   templateUrl: './product-search.component.html',
   styleUrl: './product-search.component.scss',
 })
 export class ProductSearchComponent {
   private readonly catalogoService = inject(CatalogoExternoService);
   private readonly productoService = inject(ProductoService);
+  private readonly preferenciasService = inject(PreferenciaAlimentariaService);
   private readonly fb = inject(FormBuilder);
 
   modo: ModoBusqueda = 'codigo';
@@ -32,6 +36,11 @@ export class ProductSearchComponent {
 
   productos: ProductoExternoDto[] = [];
   guardados = new Set<string>();
+  evaluaciones = new Map<string, EvaluacionProductoDto>();
+
+  // RF-07: detalle completo del producto externo.
+  detalleProducto: ProductoExternoDto | null = null;
+  isDetailModalOpen = false;
 
   readonly form = this.fb.group({
     codigoBarras: [null as string | null, [Validators.pattern(/^\d{8,14}$/)]],
@@ -93,10 +102,21 @@ export class ProductSearchComponent {
         nova: producto.nova ?? null,
       })
       .subscribe({
-        next: () => {
+        next: (guardado) => {
           this.guardados.add(producto.codigoBarras as string);
           this.mensaje = '::Search:Saved';
           this.mensajeEsError = false;
+
+          // RF-12: tras guardar, dejamos la evaluación del producto ya persistido.
+          if (guardado?.id) {
+            this.preferenciasService
+              .evaluarProducto(guardado.id)
+              .subscribe({
+                next: (evaluacion) =>
+                  this.evaluaciones.set(this.claveProducto(producto), evaluacion),
+                error: () => undefined,
+              });
+          }
         },
         error: () => {
           this.mensaje = '::Search:Unavailable';
@@ -107,6 +127,53 @@ export class ProductSearchComponent {
 
   puedeGuardar(producto: ProductoExternoDto): boolean {
     return !!producto.codigoBarras && !!producto.nombre;
+  }
+
+  // RF-07 / RF-09: el detalle sólo muestra datos informados por el proveedor.
+  abrirDetalle(producto: ProductoExternoDto): void {
+    this.detalleProducto = producto;
+    this.isDetailModalOpen = true;
+
+    // RF-12: evaluar "al abrir" el detalle, sin necesidad de guardar el producto.
+    this.preferenciasService
+      .evaluarProductoExterno({
+        alergenos: producto.alergenos ?? null,
+        ingredientes: producto.ingredientes ?? null,
+      })
+      .subscribe({
+        next: (evaluacion) =>
+          this.evaluaciones.set(this.claveProducto(producto), evaluacion),
+        error: () => undefined,
+      });
+  }
+
+  evaluacionDe(producto: ProductoExternoDto): EvaluacionProductoDto | undefined {
+    return this.evaluaciones.get(this.claveProducto(producto));
+  }
+
+  mostrarAlerta(evaluacion?: EvaluacionProductoDto): boolean {
+    return !!evaluacion && evaluacion.mostrarAlertas !== false;
+  }
+
+  estadoEvaluacionClase(estado?: EstadoEvaluacionPreferencias): string {
+    switch (estado) {
+      case 'Coincidencia':
+        return 'bg-danger';
+      case 'NoVerificable':
+        return 'bg-warning text-dark';
+      case 'SinCoincidencias':
+        return 'bg-success';
+      default:
+        return 'bg-secondary';
+    }
+  }
+
+  estadoEvaluacionTexto(estado?: EstadoEvaluacionPreferencias): string {
+    return `::Preferences:State:${estado ?? 'SinPreferencias'}`;
+  }
+
+  private claveProducto(producto: ProductoExternoDto): string {
+    return producto.codigoBarras || producto.nombre || '';
   }
 
   private buscarPorCodigo(codigo: string): void {

@@ -12,4 +12,7 @@ public interface IPreferenciaAlimentariaAppService : IApplicationService
 
     // RF-12: evaluación reutilizable e informativa de un producto guardado.
     Task<EvaluacionProductoDto> EvaluarProductoAsync(Guid productoId);
+
+    // RF-12: evaluación de los datos disponibles de un producto externo antes de guardarlo.
+    Task<EvaluacionProductoDto> EvaluarProductoExternoAsync(EvaluarProductoExternoDto input);
 }

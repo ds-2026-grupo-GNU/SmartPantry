@@ -103,6 +103,17 @@
                   <div *ngIf="producto.ingredientes" class="small text-muted">
                     <strong>{{ '::Search:Ingredients' | abpLocalization }}:</strong> {{ producto.ingredientes }}
                   </div>
+                  <ng-container *ngIf="evaluacionDe(producto) as evaluacion">
+                    <div *ngIf="mostrarAlerta(evaluacion)" class="small mt-1">
+                      <span class="badge" [ngClass]="estadoEvaluacionClase(evaluacion.estado)">
+                        <i class="fa fa-shield-halved me-1"></i>
+                        {{ estadoEvaluacionTexto(evaluacion.estado) | abpLocalization }}
+                      </span>
+                      <span *ngIf="evaluacion.coincidencias?.length" class="ms-1 text-muted">
+                        {{ evaluacion.coincidencias?.join(', ') }}
+                      </span>
+                    </div>
+                  </ng-container>
                 </div>
               </div>
             </td>
@@ -114,6 +125,14 @@
               <span *ngIf="!producto.nutriScore">—</span>
             </td>
             <td>
+              <button
+                class="btn btn-sm btn-outline-secondary me-1"
+                type="button"
+                (click)="abrirDetalle(producto)"
+              >
+                <i class="fa fa-eye me-1"></i>
+                {{ '::Search:Detail' | abpLocalization }}
+              </button>
               <button
                 class="btn btn-sm btn-primary"
                 type="button"
@@ -134,3 +153,112 @@
     </div>
   </div>
 </div>
+
+<!-- RF-07 / RF-09: detalle del producto externo con evaluación informativa -->
+<abp-modal [(visible)]="isDetailModalOpen">
+  <ng-template #abpHeader>
+    <h3>{{ '::Search:ProductDetail' | abpLocalization }}</h3>
+  </ng-template>
+
+  <ng-template #abpBody>
+    <div *ngIf="detalleProducto as producto">
+      <div class="d-flex gap-3 mb-3">
+        <img
+          *ngIf="producto.imagenUrl"
+          [src]="producto.imagenUrl"
+          [alt]="producto.nombre || ''"
+          class="detail-image"
+          loading="lazy"
+        />
+        <div>
+          <h4 class="mb-1">{{ producto.nombre || ('::Search:NoName' | abpLocalization) }}</h4>
+          <div class="text-muted">
+            <span *ngIf="producto.marca">{{ producto.marca }}</span>
+            <span *ngIf="!producto.marca">{{ '::Search:NotInformed' | abpLocalization }}</span>
+          </div>
+        </div>
+      </div>
+
+      <dl class="row small mb-0">
+        <dt class="col-sm-4">{{ '::Search:Barcode' | abpLocalization }}</dt>
+        <dd class="col-sm-8">
+          <span *ngIf="producto.codigoBarras">{{ producto.codigoBarras }}</span>
+          <span *ngIf="!producto.codigoBarras" class="text-muted">{{ '::Search:NotInformed' | abpLocalization }}</span>
+        </dd>
+
+        <dt class="col-sm-4">{{ '::Search:Categories' | abpLocalization }}</dt>
+        <dd class="col-sm-8">
+          <span *ngIf="producto.categorias">{{ producto.categorias }}</span>
+          <span *ngIf="!producto.categorias" class="text-muted">{{ '::Search:NotInformed' | abpLocalization }}</span>
+        </dd>
+
+        <dt class="col-sm-4">{{ '::Search:Ingredients' | abpLocalization }}</dt>
+        <dd class="col-sm-8 text-break">
+          <span *ngIf="producto.ingredientes">{{ producto.ingredientes }}</span>
+          <span *ngIf="!producto.ingredientes" class="text-muted">{{ '::Search:NotInformed' | abpLocalization }}</span>
+        </dd>
+
+        <dt class="col-sm-4">{{ '::Search:Allergens' | abpLocalization }}</dt>
+        <dd class="col-sm-8 text-break">
+          <span *ngIf="producto.alergenos">{{ producto.alergenos }}</span>
+          <span *ngIf="!producto.alergenos" class="text-muted">{{ '::Search:NotInformed' | abpLocalization }}</span>
+        </dd>
+
+        <dt class="col-sm-4">{{ '::Search:NutriScore' | abpLocalization }}</dt>
+        <dd class="col-sm-8 text-uppercase">
+          <span *ngIf="producto.nutriScore">{{ producto.nutriScore }}</span>
+          <span *ngIf="!producto.nutriScore" class="text-muted">{{ '::Search:NotInformed' | abpLocalization }}</span>
+        </dd>
+
+        <dt class="col-sm-4">{{ '::Search:Nova' | abpLocalization }}</dt>
+        <dd class="col-sm-8">
+          <span *ngIf="producto.nova !== null && producto.nova !== undefined">{{ producto.nova }}</span>
+          <span *ngIf="producto.nova === null || producto.nova === undefined" class="text-muted">{{ '::Search:NotInformed' | abpLocalization }}</span>
+        </dd>
+      </dl>
+
+      <div class="mt-3">
+        <h5>{{ '::Search:PreferenceCheck' | abpLocalization }}</h5>
+
+        <ng-container *ngIf="evaluacionDe(producto) as evaluacion">
+          <div *ngIf="mostrarAlerta(evaluacion)">
+            <span class="badge" [ngClass]="estadoEvaluacionClase(evaluacion.estado)">
+              <i class="fa fa-shield-halved me-1"></i>
+              {{ estadoEvaluacionTexto(evaluacion.estado) | abpLocalization }}
+            </span>
+            <div *ngIf="evaluacion.coincidencias?.length" class="small mt-2">
+              <strong>{{ '::Preferences:Matches' | abpLocalization }}:</strong>
+              {{ evaluacion.coincidencias?.join(', ') }}
+            </div>
+            <p class="small text-muted mt-2 mb-0">
+              {{ '::Preferences:Disclaimer' | abpLocalization }}
+            </p>
+          </div>
+          <p *ngIf="!mostrarAlerta(evaluacion)" class="small text-muted mb-0">
+            {{ '::Preferences:AlertsHidden' | abpLocalization }}
+          </p>
+        </ng-container>
+      </div>
+
+      <p class="small text-muted mt-3 mb-0">
+        {{ '::Search:Source' | abpLocalization }}. {{ '::Search:Disclaimer' | abpLocalization }}
+      </p>
+    </div>
+  </ng-template>
+
+  <ng-template #abpFooter>
+    <button type="button" class="btn btn-secondary" (click)="isDetailModalOpen = false">
+      {{ '::Pantry:Cancel' | abpLocalization }}
+    </button>
+    <button
+      *ngIf="detalleProducto as producto"
+      class="btn btn-primary"
+      type="button"
+      [disabled]="!puedeGuardar(producto) || guardados.has(producto.codigoBarras || '')"
+      (click)="guardar(producto); isDetailModalOpen = false"
+    >
+      <i class="fa fa-save me-1"></i>
+      {{ '::Search:Save' | abpLocalization }}
+    </button>
+  </ng-template>
+</abp-modal>
