@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using SmartPantry.Preferencias;
 using SmartPantry.Productos;
+using SmartPantry.Seguridad;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
@@ -12,7 +13,7 @@ using Volo.Abp.Users;
 
 namespace SmartPantry.Despensa;
 
-[Authorize]
+[Authorize(UsuarioAutenticadoRequirement.PolicyName)]
 public class DespensaItemAppService : SmartPantryAppService, IDespensaItemAppService
 {
     private readonly IRepository<DespensaItem, Guid> _itemRepository;

@@ -27,7 +27,7 @@ public class Autorizacion_Tests
         var atributo = tipo.GetCustomAttribute<AuthorizeAttribute>();
 
         atributo.ShouldNotBeNull();
-        atributo!.Policy.ShouldBeNull();
+        atributo!.Policy.ShouldBe(UsuarioAutenticadoRequirement.PolicyName);
         atributo.Roles.ShouldBeNullOrEmpty();
     }
 
