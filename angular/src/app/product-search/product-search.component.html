@@ -60,7 +60,7 @@
       </div>
     </form>
 
-    <div *ngIf="buscando" class="text-center p-3">
+    <div *ngIf="buscando && productos.length === 0" class="text-center p-3">
       <p>{{ '::Pantry:Loading' | abpLocalization }}</p>
     </div>
 
@@ -71,7 +71,7 @@
       {{ mensaje | abpLocalization }}
     </div>
 
-    <div *ngIf="productos.length > 0 && !buscando" class="table-responsive mt-3">
+    <div *ngIf="productos.length > 0" class="table-responsive mt-3">
       <table class="table align-middle">
         <thead>
           <tr>
@@ -146,6 +146,41 @@
           </tr>
         </tbody>
       </table>
+
+      <!-- RF-06: navegación entre páginas de la búsqueda por texto -->
+      <div *ngIf="mostrarPaginacion" class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
+        <span class="small text-muted">
+          <ng-container *ngIf="totalResultados !== null && totalPaginas !== null">
+            {{ '::Search:Page' | abpLocalization }} {{ paginaActual }} /
+            {{ totalPaginas }} · {{ '::Search:Results' | abpLocalization }}:
+            {{ totalResultados }}
+          </ng-container>
+          <ng-container *ngIf="totalResultados === null">
+            {{ '::Search:Page' | abpLocalization }} {{ paginaActual }}
+          </ng-container>
+        </span>
+
+        <div class="btn-group">
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-secondary"
+            [disabled]="!puedeIrAnterior || buscando"
+            (click)="irAPaginaAnterior()"
+          >
+            <i class="fa fa-chevron-left me-1"></i>
+            {{ '::Search:Previous' | abpLocalization }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-secondary"
+            [disabled]="!puedeIrSiguiente || buscando"
+            (click)="irAPaginaSiguiente()"
+          >
+            {{ '::Search:Next' | abpLocalization }}
+            <i class="fa fa-chevron-right ms-1"></i>
+          </button>
+        </div>
+      </div>
 
       <p class="small text-muted mt-3 mb-0">
         {{ '::Search:Source' | abpLocalization }}. {{ '::Search:Disclaimer' | abpLocalization }}

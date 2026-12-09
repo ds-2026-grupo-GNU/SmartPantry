@@ -38,6 +38,12 @@ export class ProductSearchComponent {
   guardados = new Set<string>();
   evaluaciones = new Map<string, EvaluacionProductoDto>();
 
+  // RF-06: estado de paginación de la búsqueda por texto.
+  readonly tamanoPagina = 10;
+  consultaActual = '';
+  paginaActual = 1;
+  totalResultados: number | null = null;
+
   // RF-07: detalle completo del producto externo.
   detalleProducto: ProductoExternoDto | null = null;
   isDetailModalOpen = false;
@@ -129,6 +135,45 @@ export class ProductSearchComponent {
     return !!producto.codigoBarras && !!producto.nombre;
   }
 
+  // RF-06: la paginación sólo aplica a la búsqueda por texto.
+  get totalPaginas(): number | null {
+    return this.totalResultados === null
+      ? null
+      : Math.max(1, Math.ceil(this.totalResultados / this.tamanoPagina));
+  }
+
+  get mostrarPaginacion(): boolean {
+    return this.modo === 'texto' && this.productos.length > 0;
+  }
+
+  get puedeIrAnterior(): boolean {
+    return this.paginaActual > 1;
+  }
+
+  get puedeIrSiguiente(): boolean {
+    if (this.totalPaginas !== null) {
+      return this.paginaActual < this.totalPaginas;
+    }
+
+    return this.productos.length === this.tamanoPagina;
+  }
+
+  irAPaginaAnterior(): void {
+    if (!this.puedeIrAnterior || this.buscando) {
+      return;
+    }
+
+    this.buscarPorTexto(this.consultaActual, this.paginaActual - 1);
+  }
+
+  irAPaginaSiguiente(): void {
+    if (!this.puedeIrSiguiente || this.buscando) {
+      return;
+    }
+
+    this.buscarPorTexto(this.consultaActual, this.paginaActual + 1);
+  }
+
   // RF-07 / RF-09: el detalle sólo muestra datos informados por el proveedor.
   abrirDetalle(producto: ProductoExternoDto): void {
     this.detalleProducto = producto;
@@ -200,15 +245,22 @@ export class ProductSearchComponent {
     });
   }
 
-  private buscarPorTexto(consulta: string): void {
+  private buscarPorTexto(consulta: string, pagina = 1): void {
     this.buscando = true;
 
     this.catalogoService
-      .buscarPorTexto({ consulta, maxResultados: 10 })
+      .buscarPorTexto({
+        consulta,
+        maxResultados: this.tamanoPagina,
+        pagina,
+      })
       .subscribe({
         next: (resultado: ResultadoBusquedaExternaDto) => {
           this.buscando = false;
           this.productos = resultado.productos ?? [];
+          this.consultaActual = resultado.consulta ?? consulta;
+          this.paginaActual = resultado.pagina ?? pagina;
+          this.totalResultados = resultado.total ?? null;
 
           if (this.productos.length > 0) {
             this.mensaje = null;
@@ -243,5 +295,8 @@ export class ProductSearchComponent {
     this.productos = [];
     this.mensaje = null;
     this.mensajeEsError = false;
+    this.consultaActual = '';
+    this.paginaActual = 1;
+    this.totalResultados = null;
   }
 }

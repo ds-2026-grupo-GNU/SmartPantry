@@ -11,4 +11,8 @@ public class BuscarProductoExternoDto
 
     [Range(1, ProductoConsts.MaxResultadosBusqueda)]
     public int MaxResultados { get; set; } = ProductoConsts.ResultadosBusquedaPorDefecto;
+
+    // RF-06: paginación de la búsqueda por texto.
+    [Range(1, ProductoConsts.MaxPaginaBusqueda)]
+    public int Pagina { get; set; } = 1;
 }

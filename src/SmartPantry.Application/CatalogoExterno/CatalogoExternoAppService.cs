@@ -85,12 +85,14 @@ public class CatalogoExternoAppService : SmartPantryAppService, ICatalogoExterno
         var maxResultados = input.MaxResultados <= 0
             ? ProductoConsts.ResultadosBusquedaPorDefecto
             : Math.Min(input.MaxResultados, ProductoConsts.MaxResultadosBusqueda);
+        var pagina = input.Pagina <= 0 ? 1 : input.Pagina;
 
         var cronometro = Stopwatch.StartNew();
 
         try
         {
-            var productos = await _externalSearchClient.SearchAsync(consulta, maxResultados);
+            var busqueda = await _externalSearchClient.SearchAsync(consulta, pagina, maxResultados);
+            var productos = busqueda.Productos;
 
             var estado = productos.Count == 0
                 ? EstadoConsultaProductoExterno.NoEncontrado
@@ -108,7 +110,10 @@ public class CatalogoExternoAppService : SmartPantryAppService, ICatalogoExterno
             {
                 Estado = estado,
                 Consulta = consulta,
-                Productos = productos.Select(x => Mapear(x, EstadoConsultaProductoExterno.Encontrado)).ToList()
+                Productos = productos.Select(x => Mapear(x, EstadoConsultaProductoExterno.Encontrado)).ToList(),
+                Total = busqueda.Total,
+                Pagina = pagina,
+                TamanoPagina = maxResultados
             };
         }
         catch (ProveedorLimiteConsultasException)
@@ -117,7 +122,9 @@ public class CatalogoExternoAppService : SmartPantryAppService, ICatalogoExterno
             return new ResultadoBusquedaExternaDto
             {
                 Estado = EstadoConsultaProductoExterno.LimiteDeConsultas,
-                Consulta = consulta
+                Consulta = consulta,
+                Pagina = pagina,
+                TamanoPagina = maxResultados
             };
         }
         catch (ProveedorNoDisponibleException)
@@ -126,7 +133,9 @@ public class CatalogoExternoAppService : SmartPantryAppService, ICatalogoExterno
             return new ResultadoBusquedaExternaDto
             {
                 Estado = EstadoConsultaProductoExterno.ProveedorNoDisponible,
-                Consulta = consulta
+                Consulta = consulta,
+                Pagina = pagina,
+                TamanoPagina = maxResultados
             };
         }
         catch (Exception ex)
@@ -136,7 +145,9 @@ public class CatalogoExternoAppService : SmartPantryAppService, ICatalogoExterno
             return new ResultadoBusquedaExternaDto
             {
                 Estado = EstadoConsultaProductoExterno.ProveedorNoDisponible,
-                Consulta = consulta
+                Consulta = consulta,
+                Pagina = pagina,
+                TamanoPagina = maxResultados
             };
         }
     }

@@ -10,4 +10,9 @@ public class ResultadoBusquedaExternaDto
 
     // La consulta efectivamente enviada al proveedor (texto ya normalizado).
     public string? Consulta { get; set; }
+
+    // RF-06: datos de paginación. Total puede ser null si el proveedor no lo informa.
+    public long? Total { get; set; }
+    public int Pagina { get; set; }
+    public int TamanoPagina { get; set; }
 }

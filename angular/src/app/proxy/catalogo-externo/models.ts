@@ -3,6 +3,7 @@ import type { EstadoConsultaProductoExterno } from './estado-consulta-producto-e
 export interface BuscarProductoExternoDto {
   consulta: string;
   maxResultados?: number;
+  pagina?: number;
 }
 
 export interface ConsultarProductoExternoDto {
@@ -26,4 +27,7 @@ export interface ResultadoBusquedaExternaDto {
   estado?: EstadoConsultaProductoExterno;
   productos: ProductoExternoDto[];
   consulta?: string | null;
+  total?: number | null;
+  pagina?: number;
+  tamanoPagina?: number;
 }

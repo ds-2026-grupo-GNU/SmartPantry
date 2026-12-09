@@ -46,16 +46,17 @@ public class SearchALiciousProductSearchClient : IExternalProductSearchClient
         _logger = logger;
     }
 
-    public async Task<IReadOnlyList<ExternalProductDto>> SearchAsync(
+    public async Task<ExternalProductSearchResult> SearchAsync(
         string query,
-        int maxResults,
+        int page,
+        int pageSize,
         CancellationToken cancellationToken = default)
     {
         var body = new
         {
             q = query,
-            page = 1,
-            page_size = maxResults,
+            page,
+            page_size = pageSize,
             fields = Campos,
             langs = new[] { "es", "en" }
         };
@@ -86,7 +87,7 @@ public class SearchALiciousProductSearchClient : IExternalProductSearchClient
             if (!document.RootElement.TryGetProperty("hits", out var hits) ||
                 hits.ValueKind != JsonValueKind.Array)
             {
-                return [];
+                return new ExternalProductSearchResult();
             }
 
             var productos = new List<ExternalProductDto>();
@@ -99,7 +100,11 @@ public class SearchALiciousProductSearchClient : IExternalProductSearchClient
                 }
             }
 
-            return productos;
+            return new ExternalProductSearchResult
+            {
+                Productos = productos,
+                Total = LeerTotal(document.RootElement)
+            };
         }
         catch (JsonException ex)
         {
@@ -111,6 +116,25 @@ public class SearchALiciousProductSearchClient : IExternalProductSearchClient
             _logger.LogError(ex, "Error communicating with Search-a-licious for query: {Query}", query);
             throw new ProveedorNoDisponibleException("El catálogo externo de productos no está disponible.", ex);
         }
+    }
+
+    // Search-a-licious puede devolver el total como número o como objeto { value, ... }.
+    private static long? LeerTotal(JsonElement raiz)
+    {
+        if (!raiz.TryGetProperty("count", out var count))
+        {
+            return null;
+        }
+
+        return count.ValueKind switch
+        {
+            JsonValueKind.Number when count.TryGetInt64(out var total) => total,
+            JsonValueKind.Object
+                when count.TryGetProperty("value", out var valor) &&
+                     valor.ValueKind == JsonValueKind.Number &&
+                     valor.TryGetInt64(out var totalObjeto) => totalObjeto,
+            _ => null
+        };
     }
 
     private static ExternalProductDto? Mapear(JsonElement hit)

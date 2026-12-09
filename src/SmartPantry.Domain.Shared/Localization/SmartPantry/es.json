@@ -111,6 +111,10 @@
     "Search:ProductDetail": "Detalle del producto",
     "Search:NotInformed": "No informado por el proveedor",
     "Search:PreferenceCheck": "Revisión según tus preferencias",
+    "Search:Page": "Página",
+    "Search:Results": "Resultados",
+    "Search:Previous": "Anterior",
+    "Search:Next": "Siguiente",
 
     "Menu:Preferences": "Preferencias alimentarias",
     "Preferences:Title": "Preferencias alimentarias",

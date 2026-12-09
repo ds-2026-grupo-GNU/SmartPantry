@@ -14,7 +14,7 @@ Aplicación web para administrar una despensa personal y consultar información 
 | RF-02 | Perfil de usuario | Módulo Account de ABP |
 | RF-03 | Preferencias de alérgenos/ingredientes y alertas | Pantalla **Preferencias alimentarias** |
 | RF-05 | Búsqueda por código de barras | Pantalla **Buscar productos** |
-| RF-06 | Búsqueda por texto (nombre, marca, categoría) | Pantalla **Buscar productos** |
+| RF-06 | Búsqueda por texto paginada (nombre, marca, categoría) | Pantalla **Buscar productos** |
 | RF-07 | Detalle del producto con los datos disponibles | Modal de detalle en **Buscar productos** |
 | RF-08 | Persistencia interna sin duplicar códigos de barras | Botón **Guardar** del resultado |
 | RF-09 | Datos incompletos informados sin inventar valores | Modal de detalle, resultado de búsqueda y despensa |
@@ -33,6 +33,7 @@ Aplicación web para administrar una despensa personal y consultar información 
 3. **Despensa y administración:** notas privadas, estado de vencimiento por ítem, worker idempotente de advertencias, métricas de integración protegidas por el permiso `SmartPantry.Metricas` y limpieza de las pantallas de ejemplo de la plantilla.
 4. **Detalle y evaluación previa:** modal con todos los datos disponibles del producto, aviso explícito de campos no informados y comparación con las preferencias al abrir el detalle o guardar, sin exponer JSON del proveedor.
 5. **Advertencias en la despensa:** el listado evalúa cada producto con las preferencias del usuario y muestra avisos informativos junto al estado de vencimiento, respetando la opción de ocultar alertas.
+6. **Paginación de la búsqueda por texto:** el contrato propio devuelve página, tamaño y total; la pantalla permite avanzar y retroceder sin perder los filtros ni recargar de más.
 
 ---
 
@@ -146,7 +147,7 @@ El usuario administrador de desarrollo lo crea la plantilla de ABP. El permiso d
 | Método | Ruta | Descripción |
 | --- | --- | --- |
 | `GET` | `/api/app/catalogo-externo/por-codigo` | Consulta por código de barras |
-| `POST` | `/api/app/catalogo-externo/buscar-por-texto` | Búsqueda por texto |
+| `POST` | `/api/app/catalogo-externo/buscar-por-texto` | Búsqueda por texto paginada (`consulta`, `maxResultados`, `pagina`) |
 | `POST` | `/api/app/producto/guardar-desde-externo` | Guarda/actualiza un producto externo |
 | `GET` / `PUT` | `/api/app/preferencia-alimentaria` | Lee/actualiza preferencias del usuario |
 | `POST` | `/api/app/preferencia-alimentaria/evaluar-producto/{productoId}` | Evalúa un producto guardado contra las preferencias |
@@ -183,6 +184,8 @@ El usuario administrador de desarrollo lo crea la plantilla de ABP. El permiso d
 - Al abrir el detalle y al guardar, el producto se compara con las preferencias del usuario mediante el mismo evaluador reutilizable; el aviso se muestra sólo si el usuario habilitó las alertas en pantalla.
 - El código de barras se normaliza y se protege con un índice único filtrado.
 - Los campos ausentes se muestran como no especificados, sin completar valores por inferencia.
+- La búsqueda por texto es paginada: el contrato propio devuelve página, tamaño de página y total; si el proveedor no informa el total, la UI habilita la página siguiente sólo cuando recibe una página completa.
+- El JSON del proveedor nunca se expone: el backend lo traduce a DTOs propios antes de responder.
 
 ### Despensa, notas y aislamiento (RF-10, RF-11, RF-14)
 

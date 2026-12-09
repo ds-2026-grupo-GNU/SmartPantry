@@ -121,6 +121,10 @@
     "Search:ProductDetail": "Product details",
     "Search:NotInformed": "Not provided by the provider",
     "Search:PreferenceCheck": "Check against your preferences",
+    "Search:Page": "Page",
+    "Search:Results": "Results",
+    "Search:Previous": "Previous",
+    "Search:Next": "Next",
 
     "Menu:Preferences": "Food preferences",
     "Preferences:Title": "Food preferences",

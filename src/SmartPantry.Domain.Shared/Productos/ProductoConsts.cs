@@ -24,4 +24,5 @@ public static class ProductoConsts
     public const int MaxConsultaTextoLength = 100;
     public const int MaxResultadosBusqueda = 20;
     public const int ResultadosBusquedaPorDefecto = 10;
+    public const int MaxPaginaBusqueda = 1000;
 }
