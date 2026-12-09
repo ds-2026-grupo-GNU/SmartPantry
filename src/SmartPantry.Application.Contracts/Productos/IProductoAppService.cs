@@ -1,17 +1,21 @@
 using System;
+using System.Threading.Tasks;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
 
 namespace SmartPantry.Productos;
 
-// Al heredar de ICrudAppService, ABP nos obliga a cumplir con un contrato 
-// que incluye los métodos Get, GetList (paginado), Create, Update y Delete.
+/// <summary>
+/// Contrato del catálogo propio. Incluye el CRUD de TP05/TP06 y el guardado de un
+/// producto ya consultado en el catálogo externo (RF-08).
+/// </summary>
 public interface IProductoAppService :
     ICrudAppService<
         ProductoDto,
         Guid,
-        PagedAndSortedResultRequestDto, // Este es el DTO que usa ABP para paginar (Skip, Take)
+        PagedAndSortedResultRequestDto,
         CreateProductoDto,
         UpdateProductoDto>
 {
+    Task<ProductoDto> GuardarDesdeExternoAsync(GuardarProductoExternoDto input);
 }

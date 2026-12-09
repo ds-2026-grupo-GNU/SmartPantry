@@ -1,4 +1,9 @@
-import type { ConsultarProductoExternoDto, ProductoExternoDto } from './models';
+import type {
+  BuscarProductoExternoDto,
+  ConsultarProductoExternoDto,
+  ProductoExternoDto,
+  ResultadoBusquedaExternaDto,
+} from './models';
 import { RestService, Rest } from '@abp/ng.core';
 import { Injectable, inject } from '@angular/core';
 
@@ -8,7 +13,15 @@ import { Injectable, inject } from '@angular/core';
 export class CatalogoExternoService {
   private restService = inject(RestService);
   apiName = 'Default';
-  
+
+  buscarPorTexto = (input: BuscarProductoExternoDto, config?: Partial<Rest.Config>) =>
+    this.restService.request<any, ResultadoBusquedaExternaDto>({
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      url: '/api/app/catalogo-externo/buscar-por-texto',
+      body: input,
+    },
+    { apiName: this.apiName,...config });
 
   getPorCodigo = (input: ConsultarProductoExternoDto, config?: Partial<Rest.Config>) =>
     this.restService.request<any, ProductoExternoDto>({

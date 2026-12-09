@@ -1,0 +1,105 @@
+<div class="card">
+  <div class="card-header">
+    <h2>{{ '::Metrics:Title' | abpLocalization }}</h2>
+  </div>
+
+  <div class="card-body">
+    <p class="text-muted">{{ '::Metrics:Subtitle' | abpLocalization }}</p>
+
+    <form [formGroup]="form" (ngSubmit)="cargar()" class="row g-2 align-items-end mb-3">
+      <div class="col-sm-4">
+        <label for="desde" class="form-label">{{ '::Metrics:From' | abpLocalization }}</label>
+        <input id="desde" type="date" class="form-control" formControlName="desde" />
+      </div>
+      <div class="col-sm-4">
+        <label for="hasta" class="form-label">{{ '::Metrics:To' | abpLocalization }}</label>
+        <input id="hasta" type="date" class="form-control" formControlName="hasta" />
+      </div>
+      <div class="col-sm-4">
+        <button type="submit" class="btn btn-primary w-100" [disabled]="cargando">
+          <i class="fa fa-refresh me-1"></i>
+          {{ '::Metrics:Refresh' | abpLocalization }}
+        </button>
+      </div>
+    </form>
+
+    <div *ngIf="cargando" class="text-center p-3">
+      <p>{{ '::Pantry:Loading' | abpLocalization }}</p>
+    </div>
+
+    <div *ngIf="error && !cargando" class="alert alert-danger" role="alert">
+      {{ '::Metrics:Empty' | abpLocalization }}
+    </div>
+
+    <ng-container *ngIf="metricas && !cargando">
+      <div class="row g-3 mb-3">
+        <div class="col-sm-6 col-lg-3">
+          <div class="border rounded p-3 h-100">
+            <div class="text-muted small">{{ '::Metrics:Total' | abpLocalization }}</div>
+            <div class="fs-4">{{ metricas.totalLlamadas }}</div>
+          </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+          <div class="border rounded p-3 h-100">
+            <div class="text-muted small">{{ '::Metrics:SuccessRate' | abpLocalization }}</div>
+            <div class="fs-4">{{ metricas.tasaExito }}%</div>
+          </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+          <div class="border rounded p-3 h-100">
+            <div class="text-muted small">{{ '::Metrics:AverageDuration' | abpLocalization }}</div>
+            <div class="fs-4">
+              {{ metricas.duracionPromedioMs }} {{ '::Metrics:Milliseconds' | abpLocalization }}
+            </div>
+          </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+          <div class="border rounded p-3 h-100">
+            <div class="text-muted small">{{ '::Metrics:Found' | abpLocalization }}</div>
+            <div class="fs-4">{{ metricas.exitosas }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-2 mb-3 small">
+        <div class="col-auto">
+          <span class="badge bg-secondary">{{ '::Metrics:NotFound' | abpLocalization }}: {{ metricas.noEncontradas }}</span>
+        </div>
+        <div class="col-auto">
+          <span class="badge bg-warning text-dark">{{ '::Metrics:RateLimited' | abpLocalization }}: {{ metricas.limiteDeConsultas }}</span>
+        </div>
+        <div class="col-auto">
+          <span class="badge bg-danger">{{ '::Metrics:Unavailable' | abpLocalization }}: {{ metricas.proveedorNoDisponible }}</span>
+        </div>
+        <div class="col-auto">
+          <span class="badge bg-dark">{{ '::Metrics:Errors' | abpLocalization }}: {{ metricas.errores }}</span>
+        </div>
+      </div>
+
+      <div *ngIf="metricas.porTipo.length === 0" class="text-center text-muted p-3">
+        {{ '::Metrics:Empty' | abpLocalization }}
+      </div>
+
+      <div *ngIf="metricas.porTipo.length > 0" class="table-responsive">
+        <table class="table table-striped">
+          <thead>
+            <tr>
+              <th>{{ '::Metrics:Type' | abpLocalization }}</th>
+              <th>{{ '::Metrics:Total' | abpLocalization }}</th>
+              <th>{{ '::Metrics:Found' | abpLocalization }}</th>
+              <th>{{ '::Metrics:AverageDuration' | abpLocalization }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let fila of metricas.porTipo">
+              <td>{{ ('::Metrics:Type:' + fila.tipo) | abpLocalization }}</td>
+              <td>{{ fila.total }}</td>
+              <td>{{ fila.exitosas }}</td>
+              <td>{{ fila.duracionPromedioMs }} {{ '::Metrics:Milliseconds' | abpLocalization }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </ng-container>
+  </div>
+</div>

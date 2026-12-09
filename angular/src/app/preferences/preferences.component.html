@@ -1,0 +1,73 @@
+<div class="card">
+  <div class="card-header">
+    <h2>{{ '::Preferences:Title' | abpLocalization }}</h2>
+  </div>
+
+  <div class="card-body">
+    <p class="text-muted">{{ '::Preferences:Subtitle' | abpLocalization }}</p>
+
+    <div *ngIf="cargando" class="text-center p-3">
+      <p>{{ '::Pantry:Loading' | abpLocalization }}</p>
+    </div>
+
+    <div *ngIf="error && !cargando" class="alert alert-danger" role="alert">
+      {{ '::Pantry:LoadError' | abpLocalization }}
+    </div>
+
+    <form *ngIf="!cargando" [formGroup]="form" (ngSubmit)="guardar()">
+      <div class="mb-3">
+        <label for="alergenos" class="form-label">{{ '::Preferences:Allergens' | abpLocalization }}</label>
+        <input id="alergenos" type="text" class="form-control" formControlName="alergenos" />
+        <div class="form-text">{{ '::Preferences:TermsHint' | abpLocalization }}</div>
+      </div>
+
+      <div class="mb-3">
+        <label for="ingredientes" class="form-label">{{ '::Preferences:Ingredients' | abpLocalization }}</label>
+        <input id="ingredientes" type="text" class="form-control" formControlName="ingredientes" />
+        <div class="form-text">{{ '::Preferences:TermsHint' | abpLocalization }}</div>
+      </div>
+
+      <div class="row">
+        <div class="col-md-6 mb-3">
+          <label for="diasUmbralVencimiento" class="form-label">{{ '::Preferences:Threshold' | abpLocalization }}</label>
+          <div class="input-group">
+            <input
+              id="diasUmbralVencimiento"
+              type="number"
+              min="1"
+              max="30"
+              class="form-control"
+              formControlName="diasUmbralVencimiento"
+              [class.is-invalid]="form.get('diasUmbralVencimiento')?.invalid && form.get('diasUmbralVencimiento')?.touched"
+            />
+            <span class="input-group-text">{{ '::Preferences:Days' | abpLocalization }}</span>
+          </div>
+        </div>
+
+        <div class="col-md-6 mb-3 d-flex align-items-center">
+          <div class="form-check mt-md-4">
+            <input id="mostrarAlertas" type="checkbox" class="form-check-input" formControlName="mostrarAlertas" />
+            <label for="mostrarAlertas" class="form-check-label">
+              {{ '::Preferences:ShowAlerts' | abpLocalization }}
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="!tienePreferencias" class="alert alert-info" role="alert">
+        {{ '::Preferences:NoPreferences' | abpLocalization }}
+      </div>
+
+      <div *ngIf="guardado" class="alert alert-success" role="alert">
+        {{ '::Preferences:Saved' | abpLocalization }}
+      </div>
+
+      <button type="submit" class="btn btn-primary" [disabled]="form.invalid || guardando">
+        <i class="fa fa-save me-1"></i>
+        {{ '::Preferences:Save' | abpLocalization }}
+      </button>
+
+      <p class="small text-muted mt-3 mb-0">{{ '::Preferences:Disclaimer' | abpLocalization }}</p>
+    </form>
+  </div>
+</div>

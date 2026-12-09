@@ -1,14 +1,14 @@
 using System;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
+using Volo.Abp;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
 using Volo.Abp.Domain.Repositories;
-using Microsoft.AspNetCore.Authorization;
 
 namespace SmartPantry.Productos;
 
 [Authorize]
-// 1. Heredamos de CrudAppService, lo que nos regala GetListAsync, DeleteAsync y GetAsync.
 public class ProductoAppService :
     CrudAppService<
         Producto,
@@ -24,27 +24,108 @@ public class ProductoAppService :
     {
     }
 
-    // 2. Sobreescribimos la creación para obligar a usar el constructor de nuestra Entidad
     public override async Task<ProductoDto> CreateAsync(CreateProductoDto input)
     {
-        var producto = new Producto(GuidGenerator.Create(), input.Nombre);
-        await Repository.InsertAsync(producto);
+        var codigoBarras = NormalizarCodigo(input.CodigoBarras);
+        await VerificarCodigoDisponibleAsync(codigoBarras);
+
+        var producto = new Producto(GuidGenerator.Create(), input.Nombre, codigoBarras);
+        producto.ActualizarDatosManuales(
+            input.Nombre,
+            input.Marca,
+            input.Categorias,
+            input.Ingredientes,
+            input.Alergenos,
+            input.NutriScore,
+            input.Nova);
+
+        await Repository.InsertAsync(producto, autoSave: true);
 
         return ObjectMapper.Map<Producto, ProductoDto>(producto);
     }
 
-    // 3. Sobreescribimos la actualización para que respete el método SetNombre (y sus validaciones)
     public override async Task<ProductoDto> UpdateAsync(Guid id, UpdateProductoDto input)
     {
-        // Buscamos la entidad original
         var producto = await Repository.GetAsync(id);
 
-        // Aplicamos la regla de dominio (normaliza y valida antes de cambiar el estado)
-        producto.SetNombre(input.Nombre);
+        // El código de barras no se modifica por esta vía.
+        producto.ActualizarDatosManuales(
+            input.Nombre,
+            input.Marca,
+            input.Categorias,
+            input.Ingredientes,
+            input.Alergenos,
+            input.NutriScore,
+            input.Nova);
 
-        // Guardamos los cambios
-        await Repository.UpdateAsync(producto);
+        await Repository.UpdateAsync(producto, autoSave: true);
 
         return ObjectMapper.Map<Producto, ProductoDto>(producto);
+    }
+
+    /// <summary>
+    /// RF-08: guarda un producto ya consultado en el catálogo externo. Si el código
+    /// de barras ya existe, actualiza el producto en lugar de duplicarlo (el índice
+    /// único de la base es la última defensa ante una carrera).
+    /// </summary>
+    public async Task<ProductoDto> GuardarDesdeExternoAsync(GuardarProductoExternoDto input)
+    {
+        var codigoBarras = NormalizarCodigo(input.CodigoBarras)
+            ?? throw new BusinessException(SmartPantryDomainErrorCodes.CodigoBarrasRequerido);
+
+        var existente = await Repository.FirstOrDefaultAsync(x => x.CodigoBarras == codigoBarras);
+
+        Producto producto;
+        if (existente == null)
+        {
+            producto = new Producto(GuidGenerator.Create(), input.Nombre);
+        }
+        else
+        {
+            producto = existente;
+        }
+
+        producto.ActualizarDesdeExterno(
+            codigoBarras,
+            input.Nombre,
+            input.Marca,
+            input.ImagenUrl,
+            input.Categorias,
+            input.Ingredientes,
+            input.Alergenos,
+            input.NutriScore,
+            input.Nova,
+            DateTime.UtcNow);
+
+        if (existente == null)
+        {
+            await Repository.InsertAsync(producto, autoSave: true);
+        }
+        else
+        {
+            await Repository.UpdateAsync(producto, autoSave: true);
+        }
+
+        return ObjectMapper.Map<Producto, ProductoDto>(producto);
+    }
+
+    private async Task VerificarCodigoDisponibleAsync(string? codigoBarras)
+    {
+        if (codigoBarras == null)
+        {
+            return;
+        }
+
+        var existente = await Repository.FirstOrDefaultAsync(x => x.CodigoBarras == codigoBarras);
+        if (existente != null)
+        {
+            throw new BusinessException(SmartPantryDomainErrorCodes.CodigoBarrasDuplicado)
+                .WithData("CodigoBarras", codigoBarras);
+        }
+    }
+
+    private static string? NormalizarCodigo(string? codigoBarras)
+    {
+        return string.IsNullOrWhiteSpace(codigoBarras) ? null : codigoBarras.Trim();
     }
 }

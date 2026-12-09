@@ -1,5 +1,6 @@
 ﻿using Shouldly;
 using SmartPantry.EntityFrameworkCore;
+using SmartPantry.Preferencias;
 using SmartPantry.Productos;
 using System;
 using System.Linq;
@@ -19,6 +20,7 @@ public class DespensaItemAppService_Tests : SmartPantryEntityFrameworkCoreTestBa
     private readonly IRepository<DespensaItem, Guid> _itemRepository;
     private readonly IRepository<Producto, Guid> _productoRepository;
     private readonly IRepository<AdvertenciaVencimiento, Guid> _advertenciaRepository;
+    private readonly IPreferenciaAlimentariaAppService _preferenciasAppService;
     private readonly Guid _usuarioActualId;
 
     public DespensaItemAppService_Tests()
@@ -27,6 +29,7 @@ public class DespensaItemAppService_Tests : SmartPantryEntityFrameworkCoreTestBa
         _itemRepository = GetRequiredService<IRepository<DespensaItem, Guid>>();
         _productoRepository = GetRequiredService<IRepository<Producto, Guid>>();
         _advertenciaRepository = GetRequiredService<IRepository<AdvertenciaVencimiento, Guid>>();
+        _preferenciasAppService = GetRequiredService<IPreferenciaAlimentariaAppService>();
 
         // Usuario fijo que define FakeCurrentPrincipalAccessor para toda la suite
         _usuarioActualId = GetRequiredService<ICurrentUser>().GetId();
@@ -160,16 +163,121 @@ public class DespensaItemAppService_Tests : SmartPantryEntityFrameworkCoreTestBa
         guardado.Estado.ShouldBe(EstadoItemDespensa.Disponible);
     }
 
-    private async Task<Guid> CrearProductoAsync(string nombre)
+    [Fact]
+    public async Task Deberia_Guardar_Una_Nota_Privada()
+    {
+        var item = await CrearItemAsync(_usuarioActualId, await CrearProductoAsync("Salsa"));
+
+        var actualizado = await _appService.ActualizarNotaAsync(item, new ActualizarNotaDespensaItemDto
+        {
+            Nota = "  abrir antes de usar  "
+        });
+
+        actualizado.Nota.ShouldBe("abrir antes de usar");
+
+        var listado = await _appService.GetListAsync(new PagedResultRequestDto());
+        listado.Items.Single(x => x.Id == item).Nota.ShouldBe("abrir antes de usar");
+    }
+
+    [Fact]
+    public async Task No_Deberia_Guardar_Notas_De_Otro_Usuario()
+    {
+        var ajeno = await CrearItemAsync(Guid.NewGuid(), await CrearProductoAsync("Galletas"));
+
+        await Should.ThrowAsync<EntityNotFoundException>(() =>
+            _appService.ActualizarNotaAsync(ajeno, new ActualizarNotaDespensaItemDto { Nota = "intruso" }));
+    }
+
+    [Fact]
+    public async Task Deberia_Incluir_Advertencia_De_Preferencias_En_El_Listado()
+    {
+        await _preferenciasAppService.UpdateAsync(new ActualizarPreferenciaAlimentariaDto
+        {
+            Alergenos = ["leche"],
+            Ingredientes = [],
+            MostrarAlertas = true,
+            DiasUmbralVencimiento = 3
+        });
+
+        try
+        {
+            var productoId = await CrearProductoAsync(
+                "Galletitas",
+                alergenos: "milk, nuts",
+                ingredientes: "harina, azúcar");
+            var item = await CrearItemAsync(_usuarioActualId, productoId);
+
+            var listado = await _appService.GetListAsync(new PagedResultRequestDto());
+            var dto = listado.Items.Single(x => x.Id == item);
+
+            // RF-12: el listado de despensa reutiliza el evaluador de preferencias.
+            dto.EstadoPreferencias.ShouldBe(EstadoEvaluacionPreferencias.Coincidencia);
+            dto.CoincidenciasPreferencias.ShouldContain("leche");
+            dto.MostrarAlertasPreferencias.ShouldBeTrue();
+        }
+        finally
+        {
+            await _preferenciasAppService.UpdateAsync(new ActualizarPreferenciaAlimentariaDto
+            {
+                Alergenos = [],
+                Ingredientes = [],
+                MostrarAlertas = true,
+                DiasUmbralVencimiento = PreferenciaAlimentariaConsts.DiasUmbralVencimientoPorDefecto
+            });
+        }
+    }
+
+    [Fact]
+    public async Task Deberia_Calcular_El_Estado_De_Vencimiento_Con_El_Umbral_Del_Usuario()
+    {
+        await _preferenciasAppService.UpdateAsync(new ActualizarPreferenciaAlimentariaDto
+        {
+            Alergenos = [],
+            Ingredientes = [],
+            MostrarAlertas = true,
+            DiasUmbralVencimiento = 10
+        });
+
+        try
+        {
+            var productoId = await CrearProductoAsync("Yogur");
+            var item = await CrearItemAsync(_usuarioActualId, productoId, DateTime.UtcNow.Date.AddDays(7));
+
+            var listado = await _appService.GetListAsync(new PagedResultRequestDto());
+            var dto = listado.Items.Single(x => x.Id == item);
+
+            dto.EstadoVencimiento.ShouldBe(EstadoVencimientoItem.ProximoAVencer);
+            dto.DiasParaVencer.ShouldBe(7);
+        }
+        finally
+        {
+            // Restaura el umbral documentado para no contaminar otros tests.
+            await _preferenciasAppService.UpdateAsync(new ActualizarPreferenciaAlimentariaDto
+            {
+                Alergenos = [],
+                Ingredientes = [],
+                MostrarAlertas = true,
+                DiasUmbralVencimiento = PreferenciaAlimentariaConsts.DiasUmbralVencimientoPorDefecto
+            });
+        }
+    }
+
+    private async Task<Guid> CrearProductoAsync(string nombre, string? alergenos = null, string? ingredientes = null)
     {
         var producto = new Producto(Guid.NewGuid(), nombre);
+
+        if (alergenos != null || ingredientes != null)
+        {
+            producto.ActualizarDatosManuales(nombre, null, null, ingredientes, alergenos, null, null);
+        }
+
         await WithUnitOfWorkAsync(() => _productoRepository.InsertAsync(producto));
         return producto.Id;
     }
 
-    private async Task<Guid> CrearItemAsync(Guid propietarioId, Guid productoId)
+    private async Task<Guid> CrearItemAsync(Guid propietarioId, Guid productoId, DateTime? fechaVencimiento = null)
     {
-        var item = new DespensaItem(Guid.NewGuid(), propietarioId, productoId, null, null, null);
+        var item = new DespensaItem(Guid.NewGuid(), propietarioId, productoId, null, null, fechaVencimiento);
         await WithUnitOfWorkAsync(() => _itemRepository.InsertAsync(item));
         return item.Id;
     }

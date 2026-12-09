@@ -49,6 +49,27 @@
             <td>
               <span *ngIf="item.estado === estados.Consumido" class="badge bg-secondary me-2">{{ '::Pantry:ConsumedBadge' | abpLocalization }}</span>
               <span [class.text-decoration-line-through]="item.estado === estados.Consumido">{{ item.nombreProducto }}</span>
+
+              <!-- RF-14: nota privada del ítem -->
+              <div *ngIf="item.nota" class="small text-muted mt-1">
+                <i class="fa fa-sticky-note me-1"></i>{{ item.nota }}
+              </div>
+
+              <!-- Aviso informativo del worker de vencimiento -->
+              <div *ngIf="item.advertenciaVencimiento" class="small text-warning mt-1">
+                <i class="fa fa-exclamation-triangle me-1"></i>{{ item.advertenciaVencimiento }}
+              </div>
+
+              <!-- RF-12: aviso informativo según preferencias alimentarias -->
+              <div *ngIf="mostrarAdvertenciaPreferencias(item)" class="small mt-1">
+                <span class="badge" [ngClass]="advertenciaPreferenciasClase(item)">
+                  <i class="fa fa-shield-halved me-1"></i>
+                  {{ ('::Preferences:State:' + item.estadoPreferencias) | abpLocalization }}
+                </span>
+                <span *ngIf="item.coincidenciasPreferencias?.length" class="ms-1 text-muted">
+                  {{ item.coincidenciasPreferencias.join(', ') }}
+                </span>
+              </div>
             </td>
 
             <td>
@@ -58,24 +79,42 @@
               <ng-template #sinCantidad>{{ '::Pantry:NotSpecified' | abpLocalization }}</ng-template>
             </td>
 
-            <td>{{ item.fechaVencimiento | date:'shortDate' }}</td>
+            <td>
+              <div>{{ item.fechaVencimiento | date:'shortDate' }}</div>
+
+              <span
+                *ngIf="item.estadoVencimiento !== estadosVencimiento.Vigente"
+                class="badge mt-1"
+                [ngClass]="estadoVencimientoClase(item.estadoVencimiento)"
+              >
+                {{ estadoVencimientoTexto(item.estadoVencimiento, item.diasParaVencer) | abpLocalization: item.diasParaVencer?.toString() }}
+              </span>
+            </td>
 
             <td>
-              <button *ngIf="item.estado !== estados.Consumido" class="btn btn-sm btn-success me-2" (click)="marcarComoConsumido(item.id, item.nombreProducto)">
+              <button *ngIf="item.estado !== estados.Consumido" class="btn btn-sm btn-success me-2 mb-1" (click)="marcarComoConsumido(item.id, item.nombreProducto)">
                 <i class="fa fa-check-circle me-1"></i> {{ '::Pantry:Consume' | abpLocalization }}
               </button>
 
-              <button class="btn btn-sm btn-info me-2" (click)="editItem(item)">
+              <button class="btn btn-sm btn-secondary me-2 mb-1" (click)="editNote(item)">
+                <i class="fa fa-sticky-note me-1"></i> {{ '::Pantry:EditNote' | abpLocalization }}
+              </button>
+
+              <button class="btn btn-sm btn-info me-2 mb-1" (click)="editItem(item)">
                 <i class="fa fa-pencil me-1"></i> {{ '::Pantry:Edit' | abpLocalization }}
               </button>
 
-              <button class="btn btn-sm btn-danger" (click)="deleteItem(item.id, item.nombreProducto)">
+              <button class="btn btn-sm btn-danger mb-1" (click)="deleteItem(item.id, item.nombreProducto)">
                 <i class="fa fa-trash me-1"></i> {{ '::Pantry:Delete' | abpLocalization }}
               </button>
             </td>
           </tr>
         </tbody>
       </table>
+
+      <p class="small text-muted mt-3 mb-0">
+        {{ '::Preferences:Disclaimer' | abpLocalization }}
+      </p>
     </div>
   </div>
 </div>
@@ -127,6 +166,38 @@
   <ng-template #abpFooter>
     <button type="button" class="btn btn-secondary" (click)="isModalOpen = false">{{ '::Pantry:Cancel' | abpLocalization }}</button>
     <button class="btn btn-primary" (click)="save()" [disabled]="form.invalid">
+      <i class="fa fa-check me-1"></i> {{ '::Pantry:Save' | abpLocalization }}
+    </button>
+  </ng-template>
+</abp-modal>
+
+<!-- RF-14: nota privada del ítem -->
+<abp-modal [(visible)]="isNoteModalOpen">
+  <ng-template #abpHeader>
+    <h3>{{ '::Pantry:EditNote' | abpLocalization }}</h3>
+  </ng-template>
+
+  <ng-template #abpBody>
+    <form [formGroup]="noteForm" (ngSubmit)="saveNote()">
+      <div class="mb-3">
+        <label for="nota" class="form-label">{{ '::Pantry:Notes' | abpLocalization }}</label>
+        <textarea
+          id="nota"
+          class="form-control"
+          rows="4"
+          maxlength="1000"
+          formControlName="nota"
+        ></textarea>
+        <div *ngIf="noteForm.get('nota')?.invalid && noteForm.get('nota')?.touched" class="invalid-feedback d-block">
+          {{ '::Pantry:NoteTooLong' | abpLocalization }}
+        </div>
+      </div>
+    </form>
+  </ng-template>
+
+  <ng-template #abpFooter>
+    <button type="button" class="btn btn-secondary" (click)="isNoteModalOpen = false">{{ '::Pantry:Cancel' | abpLocalization }}</button>
+    <button class="btn btn-primary" (click)="saveNote()" [disabled]="noteForm.invalid">
       <i class="fa fa-check me-1"></i> {{ '::Pantry:Save' | abpLocalization }}
     </button>
   </ng-template>

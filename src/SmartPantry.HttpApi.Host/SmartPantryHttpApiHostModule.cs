@@ -147,6 +147,19 @@ public class SmartPantryHttpApiHostModule : AbpModule
                 // Indicamos que aceptamos JSON
                 client.DefaultRequestHeaders.Accept.Add(new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("application/json"));
             });
+
+        // RF-07: búsqueda por texto libre con Search-a-licious (Open Food Facts)
+        context.Services.AddHttpClient<
+            SmartPantry.CatalogoExterno.IExternalProductSearchClient,
+            SmartPantry.HttpApi.Host.CatalogoExterno.SearchALiciousProductSearchClient>(client =>
+            {
+                client.BaseAddress = new Uri("https://search.openfoodfacts.org/");
+                client.Timeout = TimeSpan.FromSeconds(15);
+
+                client.DefaultRequestHeaders.UserAgent.Add(new System.Net.Http.Headers.ProductInfoHeaderValue("SmartPantry", "1.0"));
+                client.DefaultRequestHeaders.UserAgent.Add(new System.Net.Http.Headers.ProductInfoHeaderValue("(+https://github.com/ds-2026-grupo-GNU/SmartPantry)"));
+                client.DefaultRequestHeaders.Accept.Add(new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("application/json"));
+            });
     }
 
     private void ConfigureStudio(IHostEnvironment hostingEnvironment)

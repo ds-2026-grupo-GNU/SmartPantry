@@ -15,4 +15,7 @@ public interface IDespensaItemAppService : IApplicationService
     Task<DespensaItemDto> UpdateAsync(Guid id, UpdateDespensaItemDto input);
     Task<DespensaItemDto> MarcarConsumidoAsync(Guid id);
     Task DeleteAsync(Guid id);
+
+    // RF-14: nota privada por ítem.
+    Task<DespensaItemDto> ActualizarNotaAsync(Guid id, ActualizarNotaDespensaItemDto input);
 }

@@ -37,5 +37,26 @@ export const APP_ROUTES: Routes = [
     path: 'my-pantry',
     loadComponent: () => import('./my-pantry/my-pantry.component').then(c => c.MyPantryComponent),
     canActivate: [authGuard],
+  },
+  {
+    path: 'product-search',
+    loadComponent: () =>
+      import('./product-search/product-search.component').then(c => c.ProductSearchComponent),
+    canActivate: [authGuard],
+  },
+  {
+    path: 'preferences',
+    loadComponent: () =>
+      import('./preferences/preferences.component').then(c => c.PreferencesComponent),
+    canActivate: [authGuard],
+  },
+  {
+    path: 'integration-metrics',
+    loadComponent: () =>
+      import('./integration-metrics/integration-metrics.component').then(
+        c => c.IntegrationMetricsComponent
+      ),
+    canActivate: [authGuard, permissionGuard],
+    data: { requiredPolicy: 'SmartPantry.Metricas' },
   }
 ];
