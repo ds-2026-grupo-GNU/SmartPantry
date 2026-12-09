@@ -219,9 +219,33 @@ yarn build
 yarn test:run
 ```
 
+### Cobertura unitaria (Domain y Application)
+
+La cobertura se mide sólo sobre el código propio de reglas y casos de uso de `SmartPantry.Domain`
+y `SmartPantry.Application`. El archivo `CodeCoverage.runsettings` de la raíz incluye esos dos
+ensamblados y excluye ensamblados de test, DTOs, migraciones, código generado, seeders,
+arranque/configuración, mapeos y el código de ejemplo de la plantilla de ABP.
+
+```bash
+dotnet test test/SmartPantry.Domain.Tests/SmartPantry.Domain.Tests.csproj \
+  --settings CodeCoverage.runsettings --collect:"Code Coverage;Format=Cobertura"
+
+dotnet test test/SmartPantry.Application.Tests/SmartPantry.Application.Tests.csproj \
+  --settings CodeCoverage.runsettings --collect:"Code Coverage;Format=Cobertura"
+```
+
+Cada corrida genera un informe Cobertura en `TestResults/`. La cobertura consolidada se calcula
+uniendo las líneas por archivo y número de línea (para no duplicar las que aparecen en ambos
+informes) y aplicando `100 × líneas cubiertas / líneas válidas`, sin promediar porcentajes.
+
+Resultado de referencia de esta rama: **810 / 866 líneas = 93,5 %**, por encima del mínimo
+exigido de 70 %.
+
 Estado actual:
 
-- **Backend:** 73 pruebas correctas (Domain 15, Application 9, EF Core 49), incluyendo integración con SQLite en memoria y clientes externos simulados.
+- **Backend:** 147 pruebas correctas (Domain 44, Application 47, EF Core 56), incluyendo
+  integración con SQLite en memoria, clientes externos simulados y pruebas unitarias de los
+  AppServices y de las reglas de dominio con dobles.
 - **Frontend:** compilación de producción correcta y pruebas de componentes correctas.
 - El workflow de CI ejecuta restore/build/test del backend y `yarn install --frozen-lockfile`, `yarn build` y `yarn test:run` del frontend.
 
