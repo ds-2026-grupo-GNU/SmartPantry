@@ -59,6 +59,17 @@
               <div *ngIf="item.advertenciaVencimiento" class="small text-warning mt-1">
                 <i class="fa fa-exclamation-triangle me-1"></i>{{ item.advertenciaVencimiento }}
               </div>
+
+              <!-- RF-12: aviso informativo según preferencias alimentarias -->
+              <div *ngIf="mostrarAdvertenciaPreferencias(item)" class="small mt-1">
+                <span class="badge" [ngClass]="advertenciaPreferenciasClase(item)">
+                  <i class="fa fa-shield-halved me-1"></i>
+                  {{ ('::Preferences:State:' + item.estadoPreferencias) | abpLocalization }}
+                </span>
+                <span *ngIf="item.coincidenciasPreferencias?.length" class="ms-1 text-muted">
+                  {{ item.coincidenciasPreferencias.join(', ') }}
+                </span>
+              </div>
             </td>
 
             <td>
@@ -100,6 +111,10 @@
           </tr>
         </tbody>
       </table>
+
+      <p class="small text-muted mt-3 mb-0">
+        {{ '::Preferences:Disclaimer' | abpLocalization }}
+      </p>
     </div>
   </div>
 </div>

@@ -278,4 +278,22 @@ export class MyPantryComponent implements OnInit {
         return '::Pantry:NoDate';
     }
   }
+
+  // RF-12: sólo se muestran avisos accionables y si el usuario habilitó las alertas.
+  mostrarAdvertenciaPreferencias(item: DespensaItemDto): boolean {
+    if (item.mostrarAlertasPreferencias === false) {
+      return false;
+    }
+
+    return (
+      item.estadoPreferencias === 'Coincidencia' ||
+      item.estadoPreferencias === 'NoVerificable'
+    );
+  }
+
+  advertenciaPreferenciasClase(item: DespensaItemDto): string {
+    return item.estadoPreferencias === 'Coincidencia'
+      ? 'bg-danger'
+      : 'bg-warning text-dark';
+  }
 }

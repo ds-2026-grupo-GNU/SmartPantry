@@ -67,14 +67,24 @@ public class DespensaItemAppService : SmartPantryAppService, IDespensaItemAppSer
         var pagina = await AsyncExecuter.ToListAsync(
             query.Skip(input.SkipCount).Take(input.MaxResultCount));
 
-        var diasUmbral = await ObtenerDiasUmbralAsync(usuarioId);
+        var preferencias = await _preferenciasRepository.FirstOrDefaultAsync(
+            x => x.UsuarioId == usuarioId);
+        var diasUmbral = preferencias?.DiasUmbralVencimiento ?? DespensaConsts.DiasUmbralAvisoVencimiento;
         var hoy = DateTime.UtcNow.Date;
+
+        // RF-12: se evalúan los productos de la página con una sola consulta adicional.
+        var productosDeLaPagina = await ObtenerProductosAsync(pagina.Select(x => x.ProductoId));
 
         foreach (var dto in pagina)
         {
             var (estado, dias) = CalculadoraVencimiento.Calcular(dto.FechaVencimiento, hoy, diasUmbral);
             dto.EstadoVencimiento = estado;
             dto.DiasParaVencer = dias;
+
+            if (productosDeLaPagina.TryGetValue(dto.ProductoId, out var producto))
+            {
+                AplicarEvaluacionPreferencias(dto, producto, preferencias);
+            }
         }
 
         return new PagedResultDto<DespensaItemDto>(total, pagina);
@@ -95,7 +105,7 @@ public class DespensaItemAppService : SmartPantryAppService, IDespensaItemAppSer
 
         await _itemRepository.InsertAsync(item, autoSave: true);
 
-        return await ToDtoAsync(item, producto.Nombre);
+        return await ToDtoAsync(item, producto);
     }
 
     public async Task<DespensaItemDto> UpdateAsync(Guid id, UpdateDespensaItemDto input)
@@ -105,7 +115,7 @@ public class DespensaItemAppService : SmartPantryAppService, IDespensaItemAppSer
         item.ActualizarDatos(input.Cantidad, input.Unidad, input.FechaVencimiento);
         await _itemRepository.UpdateAsync(item, autoSave: true);
 
-        return await ToDtoAsync(item, await GetNombreProductoAsync(item.ProductoId));
+        return await ToDtoAsync(item, await GetProductoAsync(item.ProductoId));
     }
 
     public async Task<DespensaItemDto> MarcarConsumidoAsync(Guid id)
@@ -116,7 +126,7 @@ public class DespensaItemAppService : SmartPantryAppService, IDespensaItemAppSer
         item.MarcarConsumido();
         await _itemRepository.UpdateAsync(item, autoSave: true);
 
-        return await ToDtoAsync(item, await GetNombreProductoAsync(item.ProductoId));
+        return await ToDtoAsync(item, await GetProductoAsync(item.ProductoId));
     }
 
     public async Task<DespensaItemDto> ActualizarNotaAsync(Guid id, ActualizarNotaDespensaItemDto input)
@@ -126,7 +136,7 @@ public class DespensaItemAppService : SmartPantryAppService, IDespensaItemAppSer
         item.ActualizarNota(input.Nota);
         await _itemRepository.UpdateAsync(item, autoSave: true);
 
-        return await ToDtoAsync(item, await GetNombreProductoAsync(item.ProductoId));
+        return await ToDtoAsync(item, await GetProductoAsync(item.ProductoId));
     }
 
     public async Task DeleteAsync(Guid id)
@@ -152,13 +162,24 @@ public class DespensaItemAppService : SmartPantryAppService, IDespensaItemAppSer
         return item;
     }
 
-    private async Task<string?> GetNombreProductoAsync(Guid productoId)
+    private async Task<Producto?> GetProductoAsync(Guid productoId)
     {
-        var producto = await _productoRepository.FindAsync(productoId);
-        return producto?.Nombre;
+        return await _productoRepository.FindAsync(productoId);
     }
 
-    private async Task<DespensaItemDto> ToDtoAsync(DespensaItem item, string? nombreProducto)
+    private async Task<Dictionary<Guid, Producto>> ObtenerProductosAsync(IEnumerable<Guid> productoIds)
+    {
+        var ids = productoIds.Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return new Dictionary<Guid, Producto>();
+        }
+
+        var productos = await _productoRepository.GetListAsync(x => ids.Contains(x.Id));
+        return productos.ToDictionary(x => x.Id);
+    }
+
+    private async Task<DespensaItemDto> ToDtoAsync(DespensaItem item, Producto? producto)
     {
         var preferencias = await _preferenciasRepository.FirstOrDefaultAsync(
             x => x.UsuarioId == item.PropietarioId);
@@ -170,7 +191,7 @@ public class DespensaItemAppService : SmartPantryAppService, IDespensaItemAppSer
         {
             Id = item.Id,
             ProductoId = item.ProductoId,
-            NombreProducto = nombreProducto,
+            NombreProducto = producto?.Nombre,
             Cantidad = item.Cantidad,
             Unidad = item.Unidad,
             FechaVencimiento = item.FechaVencimiento,
@@ -178,6 +199,8 @@ public class DespensaItemAppService : SmartPantryAppService, IDespensaItemAppSer
             Nota = item.Nota,
             AdvertenciaVencimiento = advertencia is { Activa: true } ? advertencia.Mensaje : null
         };
+
+        AplicarEvaluacionPreferencias(dto, producto, preferencias);
 
         var diasUmbral = preferencias?.DiasUmbralVencimiento ?? DespensaConsts.DiasUmbralAvisoVencimiento;
         var (estado, dias) = CalculadoraVencimiento.Calcular(item.FechaVencimiento, DateTime.UtcNow.Date, diasUmbral);
@@ -187,9 +210,21 @@ public class DespensaItemAppService : SmartPantryAppService, IDespensaItemAppSer
         return dto;
     }
 
-    private async Task<int> ObtenerDiasUmbralAsync(Guid usuarioId)
+    // RF-12: la comparación usa el mismo evaluador reutilizable del dominio.
+    private static void AplicarEvaluacionPreferencias(
+        DespensaItemDto dto,
+        Producto? producto,
+        PreferenciaAlimentaria? preferencias)
     {
-        var preferencias = await _preferenciasRepository.FirstOrDefaultAsync(x => x.UsuarioId == usuarioId);
-        return preferencias?.DiasUmbralVencimiento ?? DespensaConsts.DiasUmbralAvisoVencimiento;
+        if (producto == null || preferencias == null || !preferencias.TienePreferencias())
+        {
+            return;
+        }
+
+        var resultado = EvaluadorPreferencias.Evaluar(producto, preferencias);
+
+        dto.EstadoPreferencias = resultado.Estado;
+        dto.CoincidenciasPreferencias = resultado.Coincidencias;
+        dto.MostrarAlertasPreferencias = preferencias.MostrarAlertas;
     }
 }

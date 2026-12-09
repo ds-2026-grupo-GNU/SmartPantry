@@ -189,6 +189,45 @@ public class DespensaItemAppService_Tests : SmartPantryEntityFrameworkCoreTestBa
     }
 
     [Fact]
+    public async Task Deberia_Incluir_Advertencia_De_Preferencias_En_El_Listado()
+    {
+        await _preferenciasAppService.UpdateAsync(new ActualizarPreferenciaAlimentariaDto
+        {
+            Alergenos = ["leche"],
+            Ingredientes = [],
+            MostrarAlertas = true,
+            DiasUmbralVencimiento = 3
+        });
+
+        try
+        {
+            var productoId = await CrearProductoAsync(
+                "Galletitas",
+                alergenos: "milk, nuts",
+                ingredientes: "harina, azúcar");
+            var item = await CrearItemAsync(_usuarioActualId, productoId);
+
+            var listado = await _appService.GetListAsync(new PagedResultRequestDto());
+            var dto = listado.Items.Single(x => x.Id == item);
+
+            // RF-12: el listado de despensa reutiliza el evaluador de preferencias.
+            dto.EstadoPreferencias.ShouldBe(EstadoEvaluacionPreferencias.Coincidencia);
+            dto.CoincidenciasPreferencias.ShouldContain("leche");
+            dto.MostrarAlertasPreferencias.ShouldBeTrue();
+        }
+        finally
+        {
+            await _preferenciasAppService.UpdateAsync(new ActualizarPreferenciaAlimentariaDto
+            {
+                Alergenos = [],
+                Ingredientes = [],
+                MostrarAlertas = true,
+                DiasUmbralVencimiento = PreferenciaAlimentariaConsts.DiasUmbralVencimientoPorDefecto
+            });
+        }
+    }
+
+    [Fact]
     public async Task Deberia_Calcular_El_Estado_De_Vencimiento_Con_El_Umbral_Del_Usuario()
     {
         await _preferenciasAppService.UpdateAsync(new ActualizarPreferenciaAlimentariaDto
@@ -223,9 +262,15 @@ public class DespensaItemAppService_Tests : SmartPantryEntityFrameworkCoreTestBa
         }
     }
 
-    private async Task<Guid> CrearProductoAsync(string nombre)
+    private async Task<Guid> CrearProductoAsync(string nombre, string? alergenos = null, string? ingredientes = null)
     {
         var producto = new Producto(Guid.NewGuid(), nombre);
+
+        if (alergenos != null || ingredientes != null)
+        {
+            producto.ActualizarDatosManuales(nombre, null, null, ingredientes, alergenos, null, null);
+        }
+
         await WithUnitOfWorkAsync(() => _productoRepository.InsertAsync(producto));
         return producto.Id;
     }

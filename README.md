@@ -32,6 +32,7 @@ Aplicación web para administrar una despensa personal y consultar información 
 2. **Preferencias y advertencias:** administración de alérgenos e ingredientes, comparación normalizada (mayúsculas, acentos y alias frecuentes en español/inglés), alertas informativas y umbral de vencimiento configurable por usuario.
 3. **Despensa y administración:** notas privadas, estado de vencimiento por ítem, worker idempotente de advertencias, métricas de integración protegidas por el permiso `SmartPantry.Metricas` y limpieza de las pantallas de ejemplo de la plantilla.
 4. **Detalle y evaluación previa:** modal con todos los datos disponibles del producto, aviso explícito de campos no informados y comparación con las preferencias al abrir el detalle o guardar, sin exponer JSON del proveedor.
+5. **Advertencias en la despensa:** el listado evalúa cada producto con las preferencias del usuario y muestra avisos informativos junto al estado de vencimiento, respetando la opción de ocultar alertas.
 
 ---
 
@@ -165,6 +166,7 @@ El usuario administrador de desarrollo lo crea la plantilla de ABP. El permiso d
 - Se reconocen alias frecuentes en español e inglés para alérgenos comunes.
 - Si el producto no informa alérgenos o ingredientes, el resultado es **no verificable**: el sistema no inventa ni presume ausencia.
 - La comparación está encapsulada en `EvaluadorPreferencias`, reutilizable desde cualquier flujo.
+- El detalle del producto, el guardado y el listado de despensa evalúan el producto con el mismo evaluador; la despensa incluye el estado y las coincidencias de cada ítem.
 - Las advertencias son informativas y nunca bloquean el guardado ni el consumo.
 
 ### Vencimientos (RF-13, RF-15)
