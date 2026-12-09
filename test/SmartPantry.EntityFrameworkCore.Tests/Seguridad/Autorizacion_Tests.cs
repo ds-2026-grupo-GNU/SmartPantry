@@ -2,6 +2,7 @@ using System;
 using System.Reflection;
 using Microsoft.AspNetCore.Authorization;
 using Shouldly;
+using SmartPantry.CatalogoExterno;
 using SmartPantry.Despensa;
 using SmartPantry.IntegracionExterna;
 using SmartPantry.Permissions;
@@ -19,6 +20,7 @@ namespace SmartPantry.Seguridad;
 public class Autorizacion_Tests
 {
     [Theory]
+    [InlineData(typeof(CatalogoExternoAppService))]
     [InlineData(typeof(DespensaItemAppService))]
     [InlineData(typeof(PreferenciaAlimentariaAppService))]
     [InlineData(typeof(ProductoAppService))]

@@ -243,7 +243,7 @@ exigido de 70 %.
 
 Estado actual:
 
-- **Backend:** 155 pruebas correctas (Domain 44, Application 49, EF Core 62), incluyendo
+- **Backend:** 157 pruebas correctas (Domain 44, Application 49, EF Core 64), incluyendo
   integración con SQLite en memoria, clientes externos simulados, pruebas unitarias de los
   AppServices y de las reglas de dominio con dobles, y una prueba de acceso anónimo con la
   autorización real de ABP.

@@ -2,6 +2,7 @@ using System;
 using System.Security.Claims;
 using System.Threading.Tasks;
 using Shouldly;
+using SmartPantry.CatalogoExterno;
 using SmartPantry.Despensa;
 using SmartPantry.Preferencias;
 using SmartPantry.Productos;
@@ -18,6 +19,7 @@ namespace SmartPantry.Seguridad;
 /// </summary>
 public class AccesoAnonimo_Tests : SmartPantryTestBase<AccesoAnonimoTestModule>
 {
+    private readonly ICatalogoExternoAppService _catalogoExterno;
     private readonly IDespensaItemAppService _despensa;
     private readonly IProductoAppService _productos;
     private readonly IPreferenciaAlimentariaAppService _preferencias;
@@ -25,6 +27,7 @@ public class AccesoAnonimo_Tests : SmartPantryTestBase<AccesoAnonimoTestModule>
 
     public AccesoAnonimo_Tests()
     {
+        _catalogoExterno = GetRequiredService<ICatalogoExternoAppService>();
         _despensa = GetRequiredService<IDespensaItemAppService>();
         _productos = GetRequiredService<IProductoAppService>();
         _preferencias = GetRequiredService<IPreferenciaAlimentariaAppService>();
@@ -85,6 +88,19 @@ public class AccesoAnonimo_Tests : SmartPantryTestBase<AccesoAnonimoTestModule>
         {
             await Should.ThrowAsync<AbpAuthorizationException>(() =>
                 _preferencias.GetAsync());
+        }
+    }
+
+    [Fact]
+    public async Task No_Deberia_Consultar_Catalogo_Externo_Sin_Autenticacion()
+    {
+        using (Anonimo())
+        {
+            await Should.ThrowAsync<AbpAuthorizationException>(() =>
+                _catalogoExterno.GetPorCodigoAsync(new ConsultarProductoExternoDto
+                {
+                    CodigoBarras = "7791234567890"
+                }));
         }
     }
 

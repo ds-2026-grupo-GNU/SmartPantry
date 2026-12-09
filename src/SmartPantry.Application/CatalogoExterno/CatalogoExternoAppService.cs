@@ -7,11 +7,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Logging;
 using SmartPantry.IntegracionExterna;
 using SmartPantry.Productos;
+using SmartPantry.Seguridad;
 using Volo.Abp;
 
 namespace SmartPantry.CatalogoExterno;
 
-[Authorize]
+[Authorize(UsuarioAutenticadoRequirement.PolicyName)]
 public class CatalogoExternoAppService : SmartPantryAppService, ICatalogoExternoAppService
 {
     private readonly IExternalProductCatalogClient _externalCatalogClient;
