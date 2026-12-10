@@ -124,7 +124,7 @@ export class MyPantryComponent implements OnInit {
       productoId: [null, Validators.required],
       cantidad: [null, [Validators.min(0)]],
       unidad: [null, Validators.maxLength(50)],
-      fechaVencimiento: [null, Validators.required],
+      fechaVencimiento: [null],
     });
 
     this.noteForm = this.fb.group({
@@ -137,9 +137,14 @@ export class MyPantryComponent implements OnInit {
       return;
     }
 
+    const payload = {
+      ...this.form.value,
+      fechaVencimiento: this.form.value.fechaVencimiento || null,
+    };
+
     const request = this.selectedItem?.id
-      ? this.despensaItemService.update(this.selectedItem.id, this.form.value)
-      : this.despensaItemService.create(this.form.value);
+      ? this.despensaItemService.update(this.selectedItem.id, payload)
+      : this.despensaItemService.create(payload);
 
     request.subscribe({
       next: () => {

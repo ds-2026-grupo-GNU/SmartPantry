@@ -176,6 +176,40 @@ describe('MyPantryComponent', () => {
     expect(mockDespensaService.create).not.toHaveBeenCalled();
   });
 
+  it('debería permitir crear un ítem sin fecha de vencimiento', () => {
+    component.createItem();
+    component.form.patchValue({ productoId: 'prod-1' });
+
+    expect(component.form.valid).toBe(true);
+
+    component.save();
+
+    expect(mockDespensaService.create).toHaveBeenCalledTimes(1);
+    expect(mockDespensaService.create).toHaveBeenCalledWith({
+      productoId: 'prod-1',
+      cantidad: null,
+      unidad: null,
+      fechaVencimiento: null,
+    });
+  });
+
+  it('deberia enviar fechaVencimiento como null si el campo queda vacio', () => {
+    component.createItem();
+    component.form.patchValue({ productoId: 'prod-1', fechaVencimiento: '' });
+
+    expect(component.form.valid).toBe(true);
+
+    component.save();
+
+    expect(mockDespensaService.create).toHaveBeenCalledTimes(1);
+    expect(mockDespensaService.create).toHaveBeenCalledWith({
+      productoId: 'prod-1',
+      cantidad: null,
+      unidad: null,
+      fechaVencimiento: null,
+    });
+  });
+
   it('deberia cancelar la eliminacion sin llamar al servicio si el usuario cancela', () => {
     mockConfirmationService.warn.and.returnValue(
       of(Confirmation.Status.reject)
