@@ -1,0 +1,53 @@
+<div class="card mb-3">
+  <div class="card-body">
+    <h1 class="h3 mb-2">{{ '::Home:Title' | abpLocalization }}</h1>
+    <p class="lead text-muted mb-3">{{ '::Home:Subtitle' | abpLocalization }}</p>
+
+    <a *ngIf="!hasLoggedIn" (click)="login()" class="btn btn-primary">
+      <i class="fa-solid fa-right-to-bracket me-1"></i>
+      <span>{{ 'AbpAccount::Login' | abpLocalization }}</span>
+    </a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-md-4">
+    <div class="card h-100">
+      <div class="card-body d-flex flex-column">
+        <h2 class="h5">
+          <i class="fa fa-box-open me-2 text-primary"></i>{{ '::Home:MyPantryTitle' | abpLocalization }}
+        </h2>
+        <p class="text-muted flex-grow-1">{{ '::Home:MyPantryDescription' | abpLocalization }}</p>
+        <a class="btn btn-primary" routerLink="/my-pantry">{{ '::Home:Open' | abpLocalization }}</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="card h-100">
+      <div class="card-body d-flex flex-column">
+        <h2 class="h5">
+          <i class="fa fa-barcode me-2 text-primary"></i>{{ '::Home:SearchTitle' | abpLocalization }}
+        </h2>
+        <p class="text-muted flex-grow-1">{{ '::Home:SearchDescription' | abpLocalization }}</p>
+        <a class="btn btn-primary" routerLink="/product-search">{{ '::Home:Open' | abpLocalization }}</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-4">
+    <div class="card h-100">
+      <div class="card-body d-flex flex-column">
+        <h2 class="h5">
+          <i class="fa fa-heart me-2 text-primary"></i>{{ '::Home:PreferencesTitle' | abpLocalization }}
+        </h2>
+        <p class="text-muted flex-grow-1">{{ '::Home:PreferencesDescription' | abpLocalization }}</p>
+        <a class="btn btn-primary" routerLink="/preferences">{{ '::Home:Open' | abpLocalization }}</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="alert alert-info mt-3 mb-0" role="alert">
+  <i class="fa fa-info-circle me-1"></i>{{ '::Home:Disclaimer' | abpLocalization }}
+</div>
