@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { CoreModule } from '@abp/ng.core';
@@ -15,6 +15,7 @@ import { MetricasIntegracionDto } from '../proxy/integracion-externa/models';
 export class IntegrationMetricsComponent implements OnInit {
   private readonly metricasService = inject(MetricasIntegracionService);
   private readonly fb = inject(FormBuilder);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   cargando = true;
   error = false;
@@ -44,10 +45,12 @@ export class IntegrationMetricsComponent implements OnInit {
         next: (metricas) => {
           this.metricas = metricas;
           this.cargando = false;
+          this.cdr.detectChanges();
         },
         error: () => {
           this.error = true;
           this.cargando = false;
+          this.cdr.detectChanges();
         },
       });
   }
