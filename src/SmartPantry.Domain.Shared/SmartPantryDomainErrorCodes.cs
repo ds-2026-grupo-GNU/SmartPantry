@@ -10,4 +10,6 @@ public static class SmartPantryDomainErrorCodes
     public const string ConsultaTextoInvalida = "SmartPantry:ConsultaTextoInvalida";
     public const string RangoFechasInvalido = "SmartPantry:RangoFechasInvalido";
     public const string ProductoExternoNoEncontrado = "SmartPantry:ProductoExternoNoEncontrado";
+    public const string FotoPerfilFormatoInvalido = "SmartPantry:FotoPerfilFormatoInvalido";
+    public const string FotoPerfilDemasiadoGrande = "SmartPantry:FotoPerfilDemasiadoGrande";
 }

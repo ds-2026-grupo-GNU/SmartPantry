@@ -51,6 +51,11 @@ export const APP_ROUTES: Routes = [
     canActivate: [authGuard],
   },
   {
+    path: 'profile',
+    loadComponent: () => import('./profile/profile.component').then(c => c.ProfileComponent),
+    canActivate: [authGuard],
+  },
+  {
     path: 'integration-metrics',
     loadComponent: () =>
       import('./integration-metrics/integration-metrics.component').then(
