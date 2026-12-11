@@ -39,10 +39,17 @@ function configureRoutes() {
       layout: eLayoutType.application,
     },
     {
+      path: '/profile',
+      name: '::Menu:Profile',
+      iconClass: 'fas fa-user-circle',
+      order: 5,
+      layout: eLayoutType.application,
+    },
+    {
       path: '/integration-metrics',
       name: '::Menu:IntegrationMetrics',
       iconClass: 'fas fa-chart-line',
-      order: 5,
+      order: 6,
       layout: eLayoutType.application,
       requiredPolicy: 'SmartPantry.Metricas',
     }

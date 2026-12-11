@@ -166,7 +166,24 @@
     "SmartPantry:PreferenciaUsuarioRequerido": "No se pudo identificar al usuario para sus preferencias.",
     "SmartPantry:ConsultaTextoInvalida": "La búsqueda debe tener al menos {Minimo} caracteres.",
     "SmartPantry:RangoFechasInvalido": "El rango de fechas indicado no es válido.",
-    "SmartPantry:ProductoExternoNoEncontrado": "El producto no existe en el catálogo externo."
+    "SmartPantry:ProductoExternoNoEncontrado": "El producto no existe en el catálogo externo.",
 
+    "Menu:Profile": "Mi perfil",
+    "Profile:Title": "Mi perfil",
+    "Profile:Subtitle": "Podés cargar una foto opcional. Tu nombre y correo se editan desde la gestión de la cuenta.",
+    "Profile:ManageAccount": "Editar nombre y correo",
+    "Profile:Photo": "Foto de perfil",
+    "Profile:NoPhoto": "Todavía no cargaste una foto.",
+    "Profile:Upload": "Elegir imagen",
+    "Profile:UploadHint": "PNG, JPEG o WEBP de hasta 256 KB.",
+    "Profile:Remove": "Quitar foto",
+    "Profile:Save": "Guardar foto",
+    "Profile:InvalidType": "El archivo debe ser una imagen PNG, JPEG o WEBP.",
+    "Profile:TooLarge": "La imagen supera el máximo de 256 KB.",
+    "Profile:Saved": "Foto de perfil guardada.",
+    "Profile:Removed": "Foto de perfil quitada.",
+    "Profile:Error": "No se pudo completar la operación. Intentá nuevamente.",
+    "SmartPantry:FotoPerfilFormatoInvalido": "La foto debe ser una imagen PNG, JPEG o WEBP válida.",
+    "SmartPantry:FotoPerfilDemasiadoGrande": "La foto supera el máximo de {MaxKb} KB."
   }
 }

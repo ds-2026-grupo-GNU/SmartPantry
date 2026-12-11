@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Shouldly;
 using SmartPantry.CatalogoExterno;
 using SmartPantry.Despensa;
+using SmartPantry.Perfiles;
 using SmartPantry.Preferencias;
 using SmartPantry.Productos;
 using Volo.Abp.Application.Dtos;
@@ -14,7 +15,7 @@ using Xunit;
 namespace SmartPantry.Seguridad;
 
 /// <summary>
-/// RF-10/11/14: sin usuario autenticado los casos de uso propios no se ejecutan.
+/// RF-02/10/11/14: sin usuario autenticado los casos de uso propios no se ejecutan.
 /// A diferencia del resto del arnés, este módulo usa la autorización real de ABP.
 /// </summary>
 public class AccesoAnonimo_Tests : SmartPantryTestBase<AccesoAnonimoTestModule>
@@ -23,6 +24,7 @@ public class AccesoAnonimo_Tests : SmartPantryTestBase<AccesoAnonimoTestModule>
     private readonly IDespensaItemAppService _despensa;
     private readonly IProductoAppService _productos;
     private readonly IPreferenciaAlimentariaAppService _preferencias;
+    private readonly IPerfilAppService _perfil;
     private readonly ICurrentPrincipalAccessor _principal;
 
     public AccesoAnonimo_Tests()
@@ -31,6 +33,7 @@ public class AccesoAnonimo_Tests : SmartPantryTestBase<AccesoAnonimoTestModule>
         _despensa = GetRequiredService<IDespensaItemAppService>();
         _productos = GetRequiredService<IProductoAppService>();
         _preferencias = GetRequiredService<IPreferenciaAlimentariaAppService>();
+        _perfil = GetRequiredService<IPerfilAppService>();
         _principal = GetRequiredService<ICurrentPrincipalAccessor>();
     }
 
@@ -88,6 +91,21 @@ public class AccesoAnonimo_Tests : SmartPantryTestBase<AccesoAnonimoTestModule>
         {
             await Should.ThrowAsync<AbpAuthorizationException>(() =>
                 _preferencias.GetAsync());
+        }
+    }
+
+    [Fact]
+    public async Task No_Deberia_Leer_Ni_Modificar_La_Foto_De_Perfil_Sin_Autenticacion()
+    {
+        using (Anonimo())
+        {
+            await Should.ThrowAsync<AbpAuthorizationException>(() => _perfil.GetFotoAsync());
+            await Should.ThrowAsync<AbpAuthorizationException>(() =>
+                _perfil.UpdateFotoAsync(new UpdateFotoPerfilDto
+                {
+                    FotoDataUrl = "data:image/png;base64,iVBORw0KGgo="
+                }));
+            await Should.ThrowAsync<AbpAuthorizationException>(() => _perfil.RemoveFotoAsync());
         }
     }
 

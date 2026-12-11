@@ -176,6 +176,24 @@
     "SmartPantry:PreferenciaUsuarioRequerido": "The user could not be identified for their preferences.",
     "SmartPantry:ConsultaTextoInvalida": "The search must have at least {Minimo} characters.",
     "SmartPantry:RangoFechasInvalido": "The indicated date range is not valid.",
-    "SmartPantry:ProductoExternoNoEncontrado": "The product does not exist in the external catalog."
+    "SmartPantry:ProductoExternoNoEncontrado": "The product does not exist in the external catalog.",
+
+    "Menu:Profile": "My profile",
+    "Profile:Title": "My profile",
+    "Profile:Subtitle": "You can upload an optional photo. Your name and email are edited from account management.",
+    "Profile:ManageAccount": "Edit name and email",
+    "Profile:Photo": "Profile photo",
+    "Profile:NoPhoto": "You have not uploaded a photo yet.",
+    "Profile:Upload": "Choose image",
+    "Profile:UploadHint": "PNG, JPEG or WEBP up to 256 KB.",
+    "Profile:Remove": "Remove photo",
+    "Profile:Save": "Save photo",
+    "Profile:InvalidType": "The file must be a PNG, JPEG or WEBP image.",
+    "Profile:TooLarge": "The image exceeds the 256 KB limit.",
+    "Profile:Saved": "Profile photo saved.",
+    "Profile:Removed": "Profile photo removed.",
+    "Profile:Error": "The operation could not be completed. Please try again.",
+    "SmartPantry:FotoPerfilFormatoInvalido": "The photo must be a valid PNG, JPEG or WEBP image.",
+    "SmartPantry:FotoPerfilDemasiadoGrande": "The photo exceeds the {MaxKb} KB limit."
   }
 }
