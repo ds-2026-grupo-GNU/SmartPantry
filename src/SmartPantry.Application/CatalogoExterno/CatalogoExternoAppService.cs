@@ -175,8 +175,18 @@ public class CatalogoExternoAppService : SmartPantryAppService, ICatalogoExterno
             Categorias = producto.Categorias,
             Ingredientes = producto.Ingredientes,
             Alergenos = producto.Alergenos,
-            NutriScore = producto.NutriScore,
+            NutriScore = NormalizarNutriScore(producto.NutriScore),
             Nova = producto.Nova
         };
+    }
+
+    // Misma regla que el dominio (Producto): sólo una letra A-E es un grado válido;
+    // otros valores del proveedor (ej. "unknown") quedan como no informado para que
+    // el DTO externo nunca supere el largo permitido al guardar (RF-08/RF-09).
+    private static string? NormalizarNutriScore(string? valor)
+    {
+        var limpio = valor?.Trim().ToLowerInvariant();
+
+        return limpio is "a" or "b" or "c" or "d" or "e" ? limpio : null;
     }
 }

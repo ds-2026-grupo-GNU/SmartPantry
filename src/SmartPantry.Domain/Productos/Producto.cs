@@ -77,7 +77,7 @@ public class Producto : FullAuditedAggregateRoot<Guid>
         Categorias = LimpiarYLimitar(categorias, ProductoConsts.MaxCategoriasLength);
         Ingredientes = LimpiarYLimitar(ingredientes, ProductoConsts.MaxIngredientesLength);
         Alergenos = LimpiarYLimitar(alergenos, ProductoConsts.MaxAlergenosLength);
-        NutriScore = LimpiarYLimitar(nutriScore?.ToLowerInvariant(), ProductoConsts.MaxNutriScoreLength);
+        NutriScore = NormalizarNutriScore(nutriScore);
 
         if (nova.HasValue && (nova < 1 || nova > 4))
         {
@@ -108,7 +108,7 @@ public class Producto : FullAuditedAggregateRoot<Guid>
         Categorias = LimpiarYLimitar(categorias, ProductoConsts.MaxCategoriasLength);
         Ingredientes = LimpiarYLimitar(ingredientes, ProductoConsts.MaxIngredientesLength);
         Alergenos = LimpiarYLimitar(alergenos, ProductoConsts.MaxAlergenosLength);
-        NutriScore = LimpiarYLimitar(nutriScore?.ToLowerInvariant(), ProductoConsts.MaxNutriScoreLength);
+        NutriScore = NormalizarNutriScore(nutriScore);
 
         if (nova.HasValue && (nova < 1 || nova > 4))
         {
@@ -131,6 +131,16 @@ public class Producto : FullAuditedAggregateRoot<Guid>
         }
 
         CodigoBarras = normalizado;
+    }
+
+    // Nutri-Score válido: una sola letra A-E. Cualquier otro valor que informe el
+    // proveedor (ej. "unknown" en Open Food Facts) se trata como no informado:
+    // queda en null, no se inventa un grado (RF-09).
+    private static string? NormalizarNutriScore(string? valor)
+    {
+        var limpio = LimpiarTexto(valor)?.ToLowerInvariant();
+
+        return limpio is "a" or "b" or "c" or "d" or "e" ? limpio : null;
     }
 
     private static string? LimpiarTexto(string? valor)
