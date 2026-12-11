@@ -35,6 +35,7 @@ Aplicación web para administrar una despensa personal y consultar información 
 4. **Detalle y evaluación previa:** modal con todos los datos disponibles del producto, aviso explícito de campos no informados y comparación con las preferencias al abrir el detalle o guardar, sin exponer JSON del proveedor.
 5. **Advertencias en la despensa:** el listado evalúa cada producto con las preferencias del usuario y muestra avisos informativos junto al estado de vencimiento, respetando la opción de ocultar alertas.
 6. **Paginación de la búsqueda por texto:** el contrato propio devuelve página, tamaño y total; la pantalla permite avanzar y retroceder sin perder los filtros ni recargar de más.
+7. **Perfil y cierre:** foto de perfil opcional (RF-02) sin migración nueva, fecha de vencimiento opcional en la UI (RF-10), limpieza de las pantallas de ejemplo en Angular, tests de frontend de preferencias/búsqueda/perfil y documentación de la matriz de acceso de administración (RF-04).
 
 ---
 
@@ -156,6 +157,7 @@ El usuario administrador de desarrollo lo crea la plantilla de ABP. El permiso d
 | `GET` | `/api/app/despensa-item` | Lista paginada de la despensa del usuario |
 | `POST` | `/api/app/despensa-item/{id}/actualizar-nota` | Guarda la nota privada de un ítem |
 | `POST` | `/api/app/despensa-item/{id}/marcar-consumido` | Marca un ítem como consumido |
+| `GET` / `PUT` / `DELETE` | `/api/app/perfil/foto` | Lee, actualiza o quita la foto de perfil del usuario (RF-02) |
 | `GET` | `/api/app/metricas-integracion?desde=...&hasta=...` | Métricas de integración (permiso `SmartPantry.Metricas`) |
 
 ---
@@ -246,16 +248,17 @@ Cada corrida genera un informe Cobertura en `TestResults/`. La cobertura consoli
 uniendo las líneas por archivo y número de línea (para no duplicar las que aparecen en ambos
 informes) y aplicando `100 × líneas cubiertas / líneas válidas`, sin promediar porcentajes.
 
-Resultado de referencia de esta rama: **821 / 877 líneas = 93,6 %**, por encima del mínimo
+Resultado consolidado sobre `main`: **889 / 946 líneas = 94,0 %**, por encima del mínimo
 exigido de 70 %.
 
 Estado actual:
 
-- **Backend:** 157 pruebas correctas (Domain 44, Application 49, EF Core 64), incluyendo
+- **Backend:** 190 pruebas correctas (Domain 62, Application 58, EF Core 70), incluyendo
   integración con SQLite en memoria, clientes externos simulados, pruebas unitarias de los
   AppServices y de las reglas de dominio con dobles, y una prueba de acceso anónimo con la
   autorización real de ABP.
-- **Frontend:** compilación de producción correcta y pruebas de componentes correctas.
+- **Frontend:** compilación de producción correcta y **26 pruebas correctas** (Mi despensa,
+  Preferencias, Buscar productos y Mi perfil).
 - El workflow de CI ejecuta restore/build/test del backend y `yarn install --frozen-lockfile`, `yarn build` y `yarn test:run` del frontend.
 
 ---
