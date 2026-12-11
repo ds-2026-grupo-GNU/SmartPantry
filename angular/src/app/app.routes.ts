@@ -24,16 +24,6 @@ export const APP_ROUTES: Routes = [
     loadChildren: () => import('@abp/ng.setting-management').then(c => c.createRoutes()),
   },
   {
-    path: 'books',
-    loadComponent: () => import('./book/book.component').then(c => c.BookComponent),
-    canActivate: [authGuard, permissionGuard],
-  },
-  {
-    path: 'authors',
-    loadComponent: () => import('./author/author.component').then(c => c.AuthorComponent),
-    canActivate: [authGuard, permissionGuard],
-  },
-  {
     path: 'my-pantry',
     loadComponent: () => import('./my-pantry/my-pantry.component').then(c => c.MyPantryComponent),
     canActivate: [authGuard],
