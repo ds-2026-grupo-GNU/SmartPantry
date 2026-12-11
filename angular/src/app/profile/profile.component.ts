@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { CoreModule } from '@abp/ng.core';
@@ -22,6 +22,7 @@ type ExitoFoto = 'Saved' | 'Removed' | null;
 })
 export class ProfileComponent implements OnInit {
   private readonly perfilService = inject(PerfilService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   readonly tiposPermitidos = TIPOS_FOTO_PERMITIDOS.join(',');
 
@@ -59,8 +60,14 @@ export class ProfileComponent implements OnInit {
 
     this.error = null;
     const lector = new FileReader();
-    lector.onload = () => (this.fotoSeleccionada = lector.result as string);
-    lector.onerror = () => (this.error = 'Error');
+    lector.onload = () => {
+      this.fotoSeleccionada = lector.result as string;
+      this.cdr.detectChanges();
+    };
+    lector.onerror = () => {
+      this.error = 'Error';
+      this.cdr.detectChanges();
+    };
     lector.readAsDataURL(archivo);
   }
 
@@ -121,10 +128,12 @@ export class ProfileComponent implements OnInit {
       next: (foto) => {
         this.fotoGuardada = foto.fotoDataUrl ?? null;
         this.cargando = false;
+        this.cdr.detectChanges();
       },
       error: () => {
         this.cargando = false;
         this.error = 'Error';
+        this.cdr.detectChanges();
       },
     });
   }
@@ -138,10 +147,12 @@ export class ProfileComponent implements OnInit {
   private terminar(exito: ExitoFoto): void {
     this.procesando = false;
     this.exito = exito;
+    this.cdr.detectChanges();
   }
 
   private fallar(): void {
     this.procesando = false;
     this.error = 'Error';
+    this.cdr.detectChanges();
   }
 }
