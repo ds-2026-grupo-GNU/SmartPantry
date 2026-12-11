@@ -11,8 +11,9 @@ Aplicación web para administrar una despensa personal y consultar información 
 | RF | Funcionalidad | Dónde se usa |
 | --- | --- | --- |
 | RF-01 | Autenticación de usuarios | Módulo Account de ABP |
-| RF-02 | Perfil de usuario | Módulo Account de ABP |
+| RF-02 | Perfil de usuario: nombre y correo; foto opcional | Módulo Account de ABP (`/account/manage`) y pantalla **Mi perfil** |
 | RF-03 | Preferencias de alérgenos/ingredientes y alertas | Pantalla **Preferencias alimentarias** |
+| RF-04 | Administración de usuarios: listar, cambiar rol y deshabilitar cuentas | Módulo Identity de ABP, pantalla `/identity` |
 | RF-05 | Búsqueda por código de barras | Pantalla **Buscar productos** |
 | RF-06 | Búsqueda por texto paginada (nombre, marca, categoría) | Pantalla **Buscar productos** |
 | RF-07 | Detalle del producto con los datos disponibles | Modal de detalle en **Buscar productos** |
@@ -193,6 +194,13 @@ El usuario administrador de desarrollo lo crea la plantilla de ABP. El permiso d
 - Las fechas se persisten en UTC y se muestran con el formato regional del navegador.
 - Las notas son privadas por usuario, con un máximo de 1000 caracteres.
 - Errores de lectura: mensaje localizado y botón de reintento. Errores de escritura: notificación global de ABP.
+
+### Identidad, perfil y administración (RF-02, RF-04)
+
+- Nombre visible, correo y administración de usuarios usan los módulos Account e Identity de ABP, sin código propio.
+- La foto de perfil se guarda en las `ExtraProperties` del usuario (clave `SmartPantry.FotoPerfil`), sin migración nueva. `PerfilAppService` opera siempre sobre el usuario autenticado y valida PNG/JPEG/WEBP de hasta 256 KB.
+- `/api/identity/*` exige los permisos `AbpIdentity.*`: anónimo `401`, usuario sin rol `403`, `admin` `200`. Una cuenta deshabilitada no puede iniciar sesión.
+- Decisión y matriz de acceso ejecutada: Wiki, página **Identidad-perfil-y-administracion**.
 
 ### Métricas y administración (HU-05)
 
