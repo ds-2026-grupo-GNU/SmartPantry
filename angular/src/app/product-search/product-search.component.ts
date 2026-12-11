@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CoreModule } from '@abp/ng.core';
@@ -28,6 +28,7 @@ export class ProductSearchComponent {
   private readonly productoService = inject(ProductoService);
   private readonly preferenciasService = inject(PreferenciaAlimentariaService);
   private readonly fb = inject(FormBuilder);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   modo: ModoBusqueda = 'codigo';
   buscando = false;
@@ -112,14 +113,17 @@ export class ProductSearchComponent {
           this.guardados.add(producto.codigoBarras as string);
           this.mensaje = '::Search:Saved';
           this.mensajeEsError = false;
+          this.cdr.detectChanges();
 
           // RF-12: tras guardar, dejamos la evaluación del producto ya persistido.
           if (guardado?.id) {
             this.preferenciasService
               .evaluarProducto(guardado.id)
               .subscribe({
-                next: (evaluacion) =>
-                  this.evaluaciones.set(this.claveProducto(producto), evaluacion),
+                next: (evaluacion) => {
+                  this.evaluaciones.set(this.claveProducto(producto), evaluacion);
+                  this.cdr.detectChanges();
+                },
                 error: () => undefined,
               });
           }
@@ -127,6 +131,7 @@ export class ProductSearchComponent {
         error: () => {
           this.mensaje = '::Search:Unavailable';
           this.mensajeEsError = true;
+          this.cdr.detectChanges();
         },
       });
   }
@@ -186,8 +191,10 @@ export class ProductSearchComponent {
         ingredientes: producto.ingredientes ?? null,
       })
       .subscribe({
-        next: (evaluacion) =>
-          this.evaluaciones.set(this.claveProducto(producto), evaluacion),
+        next: (evaluacion) => {
+          this.evaluaciones.set(this.claveProducto(producto), evaluacion);
+          this.cdr.detectChanges();
+        },
         error: () => undefined,
       });
   }
@@ -231,16 +238,19 @@ export class ProductSearchComponent {
         if (resultado.estado === EstadoConsultaProductoExterno.Encontrado && resultado.nombre) {
           this.productos = [resultado];
           this.mensaje = null;
+          this.cdr.detectChanges();
           return;
         }
 
         this.mensaje = this.mensajeParaEstado(resultado.estado);
         this.mensajeEsError = resultado.estado !== EstadoConsultaProductoExterno.NoEncontrado;
+        this.cdr.detectChanges();
       },
       error: () => {
         this.buscando = false;
         this.mensaje = 'Search:Unavailable';
         this.mensajeEsError = true;
+        this.cdr.detectChanges();
       },
     });
   }
@@ -264,17 +274,20 @@ export class ProductSearchComponent {
 
           if (this.productos.length > 0) {
             this.mensaje = null;
+            this.cdr.detectChanges();
             return;
           }
 
           this.mensaje = this.mensajeParaEstado(resultado.estado);
           this.mensajeEsError =
             resultado.estado !== EstadoConsultaProductoExterno.NoEncontrado;
+          this.cdr.detectChanges();
         },
         error: () => {
           this.buscando = false;
           this.mensaje = '::Search:Unavailable';
           this.mensajeEsError = true;
+          this.cdr.detectChanges();
         },
       });
   }

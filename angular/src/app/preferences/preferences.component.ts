@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CoreModule } from '@abp/ng.core';
@@ -15,6 +15,7 @@ import { PreferenciaAlimentariaDto } from '../proxy/preferencias/models';
 export class PreferencesComponent implements OnInit {
   private readonly preferenciasService = inject(PreferenciaAlimentariaService);
   private readonly fb = inject(FormBuilder);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   cargando = true;
   guardando = false;
@@ -56,10 +57,12 @@ export class PreferencesComponent implements OnInit {
           this.aplicar(preferencias);
           this.guardando = false;
           this.guardado = true;
+          this.cdr.detectChanges();
         },
         error: () => {
           this.guardando = false;
           this.error = true;
+          this.cdr.detectChanges();
         },
       });
   }
@@ -72,10 +75,12 @@ export class PreferencesComponent implements OnInit {
       next: (preferencias) => {
         this.aplicar(preferencias);
         this.cargando = false;
+        this.cdr.detectChanges();
       },
       error: () => {
         this.cargando = false;
         this.error = true;
+        this.cdr.detectChanges();
       },
     });
   }
