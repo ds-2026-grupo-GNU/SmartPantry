@@ -161,6 +161,22 @@ public class ProductoAppServiceTests
     }
 
     [Fact]
+    public async Task Deberia_Guardar_Externo_Con_NutriScore_Desconocido_Como_No_Informado()
+    {
+        // Open Food Facts informa "unknown" cuando no calculó el grado: no debe
+        // rechazar el guardado ni persistirse como si fuera un grado válido.
+        var resultado = await _appService.GuardarDesdeExternoAsync(new GuardarProductoExternoDto
+        {
+            CodigoBarras = "3017620422003",
+            Nombre = "Producto sin grado",
+            NutriScore = "unknown"
+        });
+
+        resultado.NutriScore.ShouldBeNull();
+        _productos.Count.ShouldBe(1);
+    }
+
+    [Fact]
     public async Task Deberia_Actualizar_En_Lugar_De_Duplicar_Al_Guardar_Externo()
     {
         var existente = new Producto(Guid.NewGuid(), "Nutella vieja", "3017620422003");

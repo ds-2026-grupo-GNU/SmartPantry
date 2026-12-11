@@ -219,4 +219,21 @@ public class CatalogoExternoAppServiceTests
         resultado.Estado.ShouldBe(EstadoConsultaProductoExterno.LimiteDeConsultas);
         resultado.Productos.ShouldBeEmpty();
     }
+
+    [Fact]
+    public async Task Deberia_Tratar_NutriScore_Desconocido_Como_No_Informado()
+    {
+        var codigo = "12345678";
+        _mockClient.GetByBarcodeAsync(codigo).Returns(new ExternalProductDto
+        {
+            Nombre = "Producto sin grado",
+            NutriScore = "unknown"
+        });
+
+        var resultado = await _appService.GetPorCodigoAsync(
+            new ConsultarProductoExternoDto { CodigoBarras = codigo });
+
+        resultado.Estado.ShouldBe(EstadoConsultaProductoExterno.Encontrado);
+        resultado.NutriScore.ShouldBeNull();
+    }
 }

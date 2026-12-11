@@ -47,4 +47,26 @@ public class Producto_Tests
         // Assert 2: Verificamos que NO haya quedado un estado parcial/roto (Requisito TP06)
         producto.Nombre.ShouldBe(nombreOriginal);
     }
+
+    [Fact]
+    public void Deberia_Tratar_NutriScore_Unknown_Como_No_Informado()
+    {
+        var producto = new Producto(Guid.NewGuid(), "Leche", "12345678");
+
+        producto.ActualizarDesdeExterno(
+            "12345678", "Leche", null, null, null, null, null,
+            "unknown", null, DateTime.UtcNow);
+
+        producto.NutriScore.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Deberia_Normalizar_NutriScore_Valido_A_Minuscula()
+    {
+        var producto = new Producto(Guid.NewGuid(), "Leche", "12345678");
+
+        producto.ActualizarDatosManuales("Leche", null, null, null, null, "B", null);
+
+        producto.NutriScore.ShouldBe("b");
+    }
 }

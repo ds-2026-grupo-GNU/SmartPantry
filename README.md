@@ -248,12 +248,12 @@ Cada corrida genera un informe Cobertura en `TestResults/`. La cobertura consoli
 uniendo las líneas por archivo y número de línea (para no duplicar las que aparecen en ambos
 informes) y aplicando `100 × líneas cubiertas / líneas válidas`, sin promediar porcentajes.
 
-Resultado consolidado sobre `main`: **889 / 946 líneas = 94,0 %**, por encima del mínimo
+Resultado consolidado sobre `main`: **897 / 954 líneas = 94,0 %**, por encima del mínimo
 exigido de 70 %.
 
 Estado actual:
 
-- **Backend:** 190 pruebas correctas (Domain 62, Application 58, EF Core 70), incluyendo
+- **Backend:** 194 pruebas correctas (Domain 64, Application 60, EF Core 70), incluyendo
   integración con SQLite en memoria, clientes externos simulados, pruebas unitarias de los
   AppServices y de las reglas de dominio con dobles, y una prueba de acceso anónimo con la
   autorización real de ABP.
